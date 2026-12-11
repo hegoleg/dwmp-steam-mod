@@ -42,6 +42,14 @@ Copy-Item (Join-Path $root "LICENSE") $stage -Force
 Copy-Item (Join-Path $root "NOTICE.md") $stage -Force
 Copy-Item (Join-Path $root "THIRD_PARTY_NOTICES.md") $stage -Force
 Copy-Item (Join-Path $root "docs\STEAM.md") $stage -Force
+Copy-Item (Join-Path $root "packaging\START_HERE_RU.txt") $stage -Force
+
+# Checksums for the recipient.
+$sums = foreach ($file in (Get-ChildItem $stage -File | Sort-Object Name)) {
+    $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash
+    "$hash  $($file.Name)"
+}
+$sums | Set-Content -Path (Join-Path $stage "SHA256SUMS.txt") -Encoding ASCII
 
 $doorstopDll = Join-Path $DoorstopDir "winhttp.dll"
 $doorstopIni = Join-Path $DoorstopDir "doorstop_config.ini"

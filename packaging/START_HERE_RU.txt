@@ -1,0 +1,50 @@
+DWMP Steam Mod 0.9.1 — быстрый старт
+=====================================
+
+1. Скачай бесплатную DummyWar Alpha 0.0.5 Hotfix1:
+   https://smilingsnailstudios.itch.io/dummy-warfare
+   (раздел Download demo, файл DummyWar Alpha 0.0.5 Hotfix1.zip)
+
+2. Распакуй ЭТОТ архив в папку, где лежит DummyWar.exe, с заменой файлов.
+   В архиве только мод, игры внутри нет.
+
+3. Запусти DummyWar_MP.bat (или DummyWar_MP.vbs).
+   При первом запуске игра может показать EULA — прими её.
+
+4. В игре нажми F7. Внизу панели переключи Connection на
+   "STEAM P2P (SPACEWAR 480)".
+
+   Хост: CREATE STEAM ROOM (HOST). В панели появится SteamID64 —
+   передай его другу.
+   Друг: вводит SteamID64 хоста в поле и жмёт JOIN ROOM.
+
+5. Хост: LOAD BATTLE FOR BOTH.
+   Каждый строит свою сторону, затем все жмут READY.
+   Чат: панель PLAYERS & CHAT, поле Message..., Enter.
+
+Требования
+----------
+- Windows 10/11 x64.
+- У всех одна и та же версия: DummyWar 0.0.5 Hotfix1 + этот мод 0.9.1.
+- Для Steam-режима: Steam запущен и выполнен вход; желательно добавить
+  друг друга в друзья. Spacewar (480) можно не устанавливать; если
+  SteamAPI_Init failed — установи: steam://install/480.
+- Для LAN: Connection -> LAN (TCP), IP хоста, порт 47821.
+
+Если не подключается
+--------------------
+- Запусти DummyWar_MP_AllowFirewall.bat от имени администратора.
+- Проверь, что Steam запущен и вход выполнен.
+- Проверь, что steam_api64.dll и steam_appid.txt (480) лежат рядом
+  с DummyWar.exe — они уже в архиве.
+- Смотри dwmp.log рядом с DummyWar.exe.
+
+Важно
+-----
+- На 0.0.6 мод НЕ работает; нужна именно 0.0.5 Hotfix1.
+- Spacewar appid 480 — тестовый транспорт Valve. Только для личного
+  теста с бесплатной демо. Не для пиратки, публикации или коммерции.
+- Мод неофициальный. База DWMP — iwannabeaskel, без лицензии; права
+  на базу остаются у автора. Лицензии и кредиты: LICENSE, NOTICE.md,
+  THIRD_PARTY_NOTICES.md.
+- Файлы игры в архив не входят и не распространяются.
