@@ -5,6 +5,10 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# The portable Git/gh used on this machine are not in the global PATH.
+# Prepending them lets gh find git and its credential helper.
+$env:PATH = "C:\Dev\tools\mingit\cmd;C:\Dev\tools\gh\bin;" + $env:PATH
+
 $repoRoot = Split-Path $PSScriptRoot -Parent
 Push-Location $repoRoot
 try {
