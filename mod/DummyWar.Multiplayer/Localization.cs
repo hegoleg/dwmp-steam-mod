@@ -17,6 +17,7 @@ namespace DummyWar.Multiplayer
             { "STEAM P2P (SPACEWAR 480)", "STEAM P2P (SPACEWAR 480)" },
             { "LAN (TCP)", "LAN (TCP)" },
             { "SteamID64: ", "SteamID64: " },
+            { "COPY ID", "КОПИРОВАТЬ ID" },
             { " (share with your friend)", " (передайте другу)" },
             { "Message...", "Сообщение..." },
             { "SEND", "ОТПРАВИТЬ" },

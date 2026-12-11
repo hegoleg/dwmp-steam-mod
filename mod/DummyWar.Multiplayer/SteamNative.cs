@@ -57,5 +57,11 @@ namespace DummyWar.Multiplayer
         [return: MarshalAs(UnmanagedType.I1)]
         public static extern bool SteamAPI_ISteamNetworking_ReadP2PPacket(
             IntPtr self, byte[] destination, uint destinationSize, out uint messageSize, out ulong steamIdRemote, int channel);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SteamAPI_RegisterCallback(IntPtr callback, int callbackId);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SteamAPI_UnregisterCallback(IntPtr callback);
     }
 }

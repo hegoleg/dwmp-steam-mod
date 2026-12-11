@@ -27,6 +27,7 @@ namespace DummyWar.Multiplayer
 
         private GameObject uiHost;
         private Text uiHostAddress;
+        private UIKit.ButtonParts uiCopySteam;
         private Text uiHostRemote;
         private Text uiHostSideLabel;
         private Text uiMapValue;
@@ -183,7 +184,9 @@ namespace DummyWar.Multiplayer
             float y = -108f;
             uiHostAddress = UIKit.Label(uiHost.transform, "", 13, UIKit.Muted);
             uiHostAddress.horizontalOverflow = HorizontalWrapMode.Wrap;
-            UIKit.Place(uiHostAddress.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 16f), new Vector2(420f, 36f));
+            UIKit.Place(uiHostAddress.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 16f), new Vector2(290f, 36f));
+            uiCopySteam = UIKit.MakeButton(uiHost.transform, ModText.T("COPY ID"), "info", UIKit.Accent, CopySteamId, 13);
+            UIKit.Place((RectTransform)uiCopySteam.Button.transform, new Vector2(0f, 1f), new Vector2(320f, y - 16f), new Vector2(120f, 32f));
             uiHostRemote = UIKit.Label(uiHost.transform, "", 14, UIKit.Text);
             UIKit.Place(uiHostRemote.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 56f), new Vector2(420f, 24f));
             uiHostSideLabel = UIKit.Label(uiHost.transform, ModText.T("Your side"), 13, UIKit.Muted);
@@ -451,6 +454,11 @@ namespace DummyWar.Multiplayer
                 uiHostAddress.text = UseSteam
                     ? ModText.T("SteamID64: ") + SteamTransport.LocalSteamId + ModText.T(" (share with your friend)")
                     : ModText.T("Your address: ") + string.Join(ModText.T(" / "), LocalAddresses()) + ":" + Plugin.Port;
+                if (uiCopySteam != null)
+                {
+                    uiCopySteam.Button.gameObject.SetActive(UseSteam);
+                    uiCopySteam.Button.interactable = UseSteam && SteamTransport.LocalSteamId != 0;
+                }
                 uiHostRemote.text = (1 + Clients.Count) + " / " + (MaxClients + 1) + ModText.T(" players");
                 uiHostRemote.color = Clients.Count > 0 ? UIKit.Good : UIKit.Accent;
                 UpdateSideButton(uiSideHost[0], 0);
@@ -552,9 +560,29 @@ namespace DummyWar.Multiplayer
             button.Button.interactable = !(battleActive && !Cooperative);
         }
 
-        private void CycleMap(int delta)
+        private void CopySteamId()
         {
-            int count = SceneFlow.Maps.Length;
+            if (!UseSteam || SteamTransport.LocalSteamId == 0)
+            {
+                SetStatus("Steam ID is not available. Create a Steam room first.");
+                return;
+            }
+            string id = SteamTransport.LocalSteamId.ToString();
+            try
+            {
+                GUIUtility.systemCopyBuffer = id;
+                SetStatus("SteamID64 copied: " + id);
+                Notice("SteamID64 copied: " + id);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Warn("Copy SteamID failed: " + ex.Message);
+                SetStatus("Could not copy the SteamID64.");
+            }
+        }
+
+        private void CycleMap(int delta)
+        {            int count = SceneFlow.Maps.Length;
             if (count <= 0)
             {
                 return;

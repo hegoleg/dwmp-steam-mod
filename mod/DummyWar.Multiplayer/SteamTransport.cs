@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace DummyWar.Multiplayer
@@ -130,6 +131,24 @@ namespace DummyWar.Multiplayer
         private static readonly ConcurrentDictionary<ulong, SteamPeer> peers =
             new ConcurrentDictionary<ulong, SteamPeer>();
 
+        private const int P2PSessionRequestCallbackId = 1202;
+
+        private static IntPtr callbackObject;
+        private static IntPtr callbackVtable;
+        private static RunCallbackDelegate callbackRun;
+        private static RunResultCallbackDelegate callbackRunResult;
+        private static GetCallbackSizeDelegate callbackGetSize;
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void RunCallbackDelegate(IntPtr self, IntPtr param);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void RunResultCallbackDelegate(
+            IntPtr self, IntPtr param, [MarshalAs(UnmanagedType.I1)] bool ioFailure, ulong call);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int GetCallbackSizeDelegate(IntPtr self);
+
         public static bool Initialized => initialized;
         public static ulong LocalSteamId { get; private set; }
 
@@ -156,6 +175,7 @@ namespace DummyWar.Multiplayer
                 }
                 LocalSteamId = SteamNative.SteamAPI_ISteamUser_GetSteamID(userInterface);
                 SteamNative.SteamAPI_ISteamNetworking_AllowP2PPacketRelay(networkingInterface, true);
+                RegisterP2PCallback();
                 initialized = true;
                 Plugin.Info("Steam P2P initialized. Local SteamID64: " + LocalSteamId);
                 return true;
@@ -224,6 +244,75 @@ namespace DummyWar.Multiplayer
             {
                 SteamNative.SteamAPI_ISteamNetworking_CloseP2PSessionWithUser(networkingInterface, remote);
             }
+        }
+
+        private static unsafe void RegisterP2PCallback()
+        {
+            if (callbackObject != IntPtr.Zero)
+            {
+                return;
+            }
+            callbackRun = OnP2PSessionRequest;
+            callbackRunResult = OnP2PResult;
+            callbackGetSize = OnGetCallbackSize;
+
+            IntPtr runPtr = Marshal.GetFunctionPointerForDelegate(callbackRun);
+            IntPtr resultPtr = Marshal.GetFunctionPointerForDelegate(callbackRunResult);
+            IntPtr sizePtr = Marshal.GetFunctionPointerForDelegate(callbackGetSize);
+
+            callbackVtable = Marshal.AllocHGlobal(IntPtr.Size * 3);
+            byte* vtable = (byte*)callbackVtable.ToPointer();
+            *(IntPtr*)vtable = runPtr;
+            *(IntPtr*)(vtable + IntPtr.Size) = resultPtr;
+            *(IntPtr*)(vtable + IntPtr.Size * 2) = sizePtr;
+
+            // CCallbackBase on x64: vtable pointer at 0, uint8 flags at 8,
+            // int callback id at 12. No per-instance object is needed: the
+            // virtual methods are static delegates.
+            callbackObject = Marshal.AllocHGlobal(IntPtr.Size + 8);
+            byte* obj = (byte*)callbackObject.ToPointer();
+            *(IntPtr*)obj = callbackVtable;
+            obj[IntPtr.Size] = 0;
+            *(int*)(obj + IntPtr.Size + 4) = P2PSessionRequestCallbackId;
+
+            SteamNative.SteamAPI_RegisterCallback(callbackObject, P2PSessionRequestCallbackId);
+            Plugin.Info("Steam P2P session-request callback registered.");
+        }
+
+        private static unsafe void OnP2PSessionRequest(IntPtr self, IntPtr param)
+        {
+            try
+            {
+                if (param == IntPtr.Zero)
+                {
+                    return;
+                }
+                ulong remote = *(ulong*)param.ToPointer();
+                AcceptSession(remote);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Warn("Steam P2P session request callback failed: " + ex.Message);
+            }
+        }
+
+        private static void OnP2PResult(IntPtr self, IntPtr param, bool ioFailure, ulong call)
+        {
+        }
+
+        private static int OnGetCallbackSize(IntPtr self)
+        {
+            return sizeof(ulong);
+        }
+
+        internal static void AcceptSession(ulong remote)
+        {
+            if (!initialized || networkingInterface == IntPtr.Zero || remote == 0)
+            {
+                return;
+            }
+            bool accepted = SteamNative.SteamAPI_ISteamNetworking_AcceptP2PSessionWithUser(networkingInterface, remote);
+            Plugin.Info("Steam P2P session request from " + remote + " accepted=" + accepted);
         }
 
         public static void Pump()
@@ -314,6 +403,11 @@ namespace DummyWar.Multiplayer
             peers.Clear();
             try
             {
+                if (callbackObject != IntPtr.Zero)
+                {
+                    SteamNative.SteamAPI_UnregisterCallback(callbackObject);
+                    callbackObject = IntPtr.Zero;
+                }
                 SteamNative.SteamAPI_Shutdown();
             }
             catch
