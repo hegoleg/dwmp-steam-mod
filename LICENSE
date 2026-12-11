@@ -1,0 +1,44 @@
+MIT License
+
+Copyright (c) 2026 Egor (original modifications only)
+
+The upstream base, DWMP — DummyWar Multiplayer by iwannabeaskel
+(https://github.com/IWANNABEASKEL/DummyWar-Multiplayer), is NOT licensed
+under this MIT grant. All rights to the upstream code remain with its author.
+See NOTICE.md and THIRD_PARTY_NOTICES.md.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of the software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---------------------------------------------------------------------------
+Scope / Область действия
+---------------------------------------------------------------------------
+This MIT grant applies ONLY to the original modifications authored by Egor:
+the multi-client session layer, 4-6 player lobby, chat, per-client possession,
+scenario merge, optional Steam P2P transport, UI changes and related fixes.
+
+It does NOT grant any rights to the upstream DWMP code by iwannabeaskel.
+The upstream code is included as a base and remains "all rights reserved"
+unless the upstream author grants a separate license. Redistribution of the
+combined work (upstream code + these modifications) requires the upstream
+author's permission.
+
+Эта лицензия распространяется ТОЛЬКО на оригинальные правки Egor. Права на
+базовый код DWMP принадлежат iwannabeaskel; без его разрешения комбинированный
+мод нельзя распространять. Если разрешение получено, замени этот файл на
+обычный MIT с двойным копирайтом (upstream + Egor) и убери ограничение.

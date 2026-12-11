@@ -1,0 +1,8 @@
+* text=auto
+*.cs text
+*.md text
+*.ps1 text
+*.json text
+*.ini text eol=crlf
+*.bat text eol=crlf
+*.vbs text eol=crlf

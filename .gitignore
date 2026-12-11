@@ -1,0 +1,24 @@
+# Build output
+bin/
+obj/
+dist/
+thirdparty/
+*.pdb
+*.log
+*.zip
+*.user
+
+# Visual Studio / Rider
+.vs/
+.idea/
+
+# Local game files and binaries (not part of the source repo)
+DummyWar_MP.ini
+steam_api64.dll
+winhttp.dll
+*.dll
+*.exe
+
+# Keep the text app id and example config
+!steam_appid.txt
+!DummyWar_MP.example.ini

@@ -1,0 +1,327 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+
+namespace DummyWar.Multiplayer
+{
+    /// <summary>
+    /// One Steam P2P remote. The wire format is identical to NetPeer:
+    /// 4-byte little-endian payload length, 1 type byte, payload.
+    /// </summary>
+    internal sealed class SteamPeer : INetPeer
+    {
+        private readonly ulong remoteId;
+        private readonly ConcurrentQueue<NetMessage> inbox = new ConcurrentQueue<NetMessage>();
+        private readonly ConcurrentQueue<byte[]> outbox = new ConcurrentQueue<byte[]>();
+        private volatile bool alive = true;
+
+        public ulong RemoteId => remoteId;
+        public bool Alive => alive;
+        public string RemoteAddress => "steam:" + remoteId;
+
+        public SteamPeer(ulong remoteId)
+        {
+            this.remoteId = remoteId;
+            SteamTransport.Register(this);
+        }
+
+        public bool Send(MsgType type, byte[] payload)
+        {
+            if (!alive)
+            {
+                return false;
+            }            int length = payload != null ? payload.Length : 0;
+            if (length < 0 || length > 16 * 1024 * 1024)
+            {
+                return false;
+            }
+            byte[] frame = new byte[5 + length];
+            frame[0] = (byte)length;
+            frame[1] = (byte)(length >> 8);
+            frame[2] = (byte)(length >> 16);
+            frame[3] = (byte)(length >> 24);
+            frame[4] = (byte)type;
+            if (length > 0)
+            {
+                Buffer.BlockCopy(payload, 0, frame, 5, length);
+            }
+            outbox.Enqueue(frame);
+            return true;
+        }
+
+        public bool Send(MsgType type, Action<BinaryWriter> writer)
+        {
+            using (MemoryStream ms = new MemoryStream(1024))
+            {
+                using (BinaryWriter bw = new BinaryWriter(ms, Encoding.UTF8, true))
+                {
+                    writer?.Invoke(bw);
+                }
+                return Send(type, ms.ToArray());
+            }
+        }
+
+        public bool TryDequeue(out NetMessage message)
+        {
+            return inbox.TryDequeue(out message);
+        }
+
+        internal void Enqueue(byte[] data, int length)
+        {
+            if (!alive || data == null || length < 5)
+            {
+                return;
+            }
+            int payloadLength = data[0] | (data[1] << 8) | (data[2] << 16) | (data[3] << 24);
+            if (payloadLength < 0 || payloadLength != length - 5)
+            {
+                return;
+            }
+            byte[] payload = new byte[payloadLength];
+            if (payloadLength > 0)
+            {
+                Buffer.BlockCopy(data, 5, payload, 0, payloadLength);
+            }
+            inbox.Enqueue(new NetMessage { Type = (MsgType)data[4], Payload = payload });
+        }
+
+        internal void Flush()
+        {
+            if (!alive)
+            {
+                return;
+            }
+            for (int i = 0; i < 64; i++)
+            {
+                byte[] frame;
+                if (!outbox.TryDequeue(out frame))
+                {
+                    return;
+                }
+                if (!SteamTransport.Send(remoteId, frame))
+                {
+                    outbox.Enqueue(frame);
+                    return;
+                }
+            }
+        }
+
+        public void Close()
+        {
+            if (!alive)
+            {
+                return;
+            }
+            alive = false;
+            SteamTransport.Unregister(this);
+            SteamTransport.CloseSession(remoteId);
+        }
+    }
+
+    internal static class SteamTransport
+    {
+        private static bool initialized;
+        private static IntPtr userInterface;
+        private static IntPtr networkingInterface;
+        private static bool hostMode;
+        private static Action<INetPeer> accepted;
+        private static readonly ConcurrentDictionary<ulong, SteamPeer> peers =
+            new ConcurrentDictionary<ulong, SteamPeer>();
+
+        public static bool Initialized => initialized;
+        public static ulong LocalSteamId { get; private set; }
+
+        public static bool Init()
+        {
+            if (initialized)
+            {
+                return true;
+            }
+            try
+            {
+                if (!SteamNative.SteamAPI_Init())
+                {
+                    Plugin.Warn("SteamAPI_Init failed. Is Steam running and Spacewar (480) available?");
+                    return false;
+                }
+                userInterface = SteamNative.SteamAPI_SteamUser_v023();
+                networkingInterface = SteamNative.SteamAPI_SteamNetworking_v006();
+                if (userInterface == IntPtr.Zero || networkingInterface == IntPtr.Zero)
+                {
+                    Plugin.Warn("Steam interfaces are missing (steam_api64.dll version mismatch).");
+                    SteamNative.SteamAPI_Shutdown();
+                    return false;
+                }
+                LocalSteamId = SteamNative.SteamAPI_ISteamUser_GetSteamID(userInterface);
+                SteamNative.SteamAPI_ISteamNetworking_AllowP2PPacketRelay(networkingInterface, true);
+                initialized = true;
+                Plugin.Info("Steam P2P initialized. Local SteamID64: " + LocalSteamId);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Plugin.Warn("Steam P2P init failed: " + ex.GetType().Name + ": " + ex.Message);
+                return false;
+            }
+        }
+
+        public static bool StartHost(Action<INetPeer> onAccepted)
+        {
+            if (!Init())
+            {
+                return false;
+            }
+            hostMode = true;
+            accepted = onAccepted;
+            Plugin.Info("Steam host started. SteamID64: " + LocalSteamId);
+            return true;
+        }
+
+        public static SteamPeer Connect(ulong hostId)
+        {
+            if (!Init() || hostId == 0)
+            {
+                return null;
+            }
+            SteamNative.SteamAPI_ISteamNetworking_AcceptP2PSessionWithUser(networkingInterface, hostId);
+            SteamPeer peer = new SteamPeer(hostId);
+            Plugin.Info("Steam client connecting to " + hostId);
+            return peer;
+        }
+
+        internal static void Register(SteamPeer peer)
+        {
+            if (peer != null)
+            {
+                peers[peer.RemoteId] = peer;
+            }
+        }
+
+        internal static void Unregister(SteamPeer peer)
+        {
+            SteamPeer ignored;
+            if (peer != null)
+            {
+                peers.TryRemove(peer.RemoteId, out ignored);
+            }
+        }
+
+        internal static bool Send(ulong remote, byte[] frame)
+        {
+            if (!initialized || networkingInterface == IntPtr.Zero || frame == null)
+            {
+                return false;
+            }
+            return SteamNative.SteamAPI_ISteamNetworking_SendP2PPacket(
+                networkingInterface, remote, frame, (uint)frame.Length, 2, 0);
+        }
+
+        internal static void CloseSession(ulong remote)
+        {
+            if (initialized && networkingInterface != IntPtr.Zero)
+            {
+                SteamNative.SteamAPI_ISteamNetworking_CloseP2PSessionWithUser(networkingInterface, remote);
+            }
+        }
+
+        public static void Pump()
+        {
+            if (!initialized || networkingInterface == IntPtr.Zero)
+            {
+                return;
+            }
+            SteamNative.SteamAPI_RunCallbacks();
+            for (int guard = 0; guard < 256; guard++)
+            {
+                uint size;
+                if (!SteamNative.SteamAPI_ISteamNetworking_IsP2PPacketAvailable(networkingInterface, out size, 0) || size == 0)
+                {
+                    break;
+                }
+                if (size > 16 * 1024 * 1024)
+                {
+                    break;
+                }
+                byte[] buffer = new byte[size];
+                uint read;
+                ulong remote;
+                if (!SteamNative.SteamAPI_ISteamNetworking_ReadP2PPacket(
+                        networkingInterface, buffer, size, out read, out remote, 0))
+                {
+                    break;
+                }
+                if (read == 0)
+                {
+                    continue;
+                }
+                SteamPeer peer = null;
+                if (hostMode)
+                {
+                    if (!peers.TryGetValue(remote, out peer))
+                    {
+                        SteamNative.SteamAPI_ISteamNetworking_AcceptP2PSessionWithUser(networkingInterface, remote);
+                        peer = new SteamPeer(remote);
+                        peers[remote] = peer;
+                        if (accepted != null)
+                        {
+                            try
+                            {
+                                accepted(peer);
+                            }
+                            catch (Exception ex)
+                            {
+                                Plugin.Error("Steam accept callback failed: " + ex);
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    peers.TryGetValue(remote, out peer);
+                }
+                if (peer != null)
+                {
+                    peer.Enqueue(buffer, (int)read);
+                }
+            }
+            foreach (SteamPeer peer in peers.Values)
+            {
+                peer.Flush();
+            }
+        }
+
+        public static void StopHost()
+        {
+            hostMode = false;
+            accepted = null;
+            foreach (SteamPeer peer in peers.Values)
+            {
+                peer.Close();
+            }
+            peers.Clear();
+        }
+
+        public static void Shutdown()
+        {
+            if (!initialized)
+            {
+                return;
+            }
+            hostMode = false;
+            accepted = null;
+            peers.Clear();
+            try
+            {
+                SteamNative.SteamAPI_Shutdown();
+            }
+            catch
+            {
+            }
+            initialized = false;
+            networkingInterface = IntPtr.Zero;
+            userInterface = IntPtr.Zero;
+        }
+    }
+}

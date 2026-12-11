@@ -1,0 +1,80 @@
+# Steam P2P test transport
+
+This document describes the optional Steam transport in DWMP Steam Mod.
+
+## What it is
+
+The mod talks to **`steam_api64.dll`** directly through Valve’s flat C API.
+It does not use Steamworks.NET or any managed wrapper.
+
+- `SteamAPI_InitSafe()` initializes Steamworks.
+- `SteamAPI_SteamUser_v023()` + `SteamAPI_ISteamUser_GetSteamID()` read the
+  local SteamID64.
+- `SteamAPI_SteamNetworking_v006()` exposes the legacy P2P API.
+- `SendP2PPacket` / `ReadP2PPacket` carry the same framed messages as the TCP
+  transport (`4-byte length + 1 type byte + payload`).
+- `AllowP2PPacketRelay(true)` lets Valve relay packets when a direct NAT
+  connection is not possible.
+
+The app id is taken from `steam_appid.txt` (committed as `480`, Valve’s
+**Spacewar** test app). This is a **test transport**, not a public Steamworks
+integration.
+
+## Requirements
+
+- Steam is running and signed in on both machines.
+- Both players use the same game version (0.0.5 Hotfix1) and the same mod
+  build (0.9.1, protocol 12).
+- `steam_api64.dll` and `steam_appid.txt` are next to `DummyWar.exe`.
+- It is strongly recommended that the two players are Steam friends.
+
+`steam_api64.dll` is **not** committed to this repository because it is
+proprietary Valve software. Obtain it from:
+
+- a local Steam game that ships `steam_api64.dll`, or
+- the Steamworks SDK (Valve partner download).
+
+Do not redistribute `steam_api64.dll` as part of a public product unless your
+use complies with Valve’s Steamworks SDK license.
+
+## How to test
+
+1. Start Steam on both PCs and sign in.
+2. Launch DummyWar 0.0.5 with the mod.
+3. Press `F7`. In the offline section, switch **Connection** to
+   `STEAM P2P (SPACEWAR 480)`.
+4. Host: `CREATE STEAM ROOM`. The host panel displays **SteamID64**.
+5. Client: enter the host’s SteamID64 and press `JOIN ROOM`.
+6. Host: `LOAD BATTLE FOR BOTH`. Each player builds their own side and presses
+   `READY`.
+7. Chat is in `PLAYERS & CHAT`.
+
+If `SteamAPI_Init failed` appears:
+
+- Steam is not running or not signed in;
+- `steam_appid.txt` is missing or does not contain `480`;
+- `steam_api64.dll` is missing or is a version without the expected exports;
+- try installing Spacewar: `steam://install/480`;
+- check `dwmp.log` next to `DummyWar.exe`.
+
+## Limitations
+
+- **Two different Steam accounts are required for a real test.** A self-test
+  with two local processes on one account can complete the handshake, but
+  Steam routes packets by SteamID and large host-to-client messages may be
+  delivered to the wrong process. That is not representative of two accounts.
+- The legacy P2P API is used; it is simple and works for this mod, but it is
+  not the modern `SteamNetworkingSockets` API.
+- The host is authoritative. There is no dedicated server, matchmaking or
+  anti-cheat.
+- The transport is not encrypted beyond Steam’s P2P/relay handling; play with
+  people you trust.
+- Spacewar appid 480 is Valve’s test app. Do not use it for piracy, public
+  releases, monetization or a commercial product. See
+  `THIRD_PARTY_NOTICES.md`.
+
+## LAN instead
+
+Switch **Connection** back to `LAN (TCP)`, host a room and share the LAN IP
+(port 47821). For internet play, Radmin VPN / ZeroTier can provide a virtual
+LAN. LAN mode does not need Steam or `steam_api64.dll`.
