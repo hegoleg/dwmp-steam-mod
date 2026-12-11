@@ -16,13 +16,13 @@ if (-not (Test-Path (Join-Path $GameDir "DummyWar_Data\Managed\Assembly-CSharp.d
 }
 
 $dotnetExe = $null
-$dotnetCommand = Get-Command dotnet -ErrorAction SilentlyContinue
-if ($dotnetCommand) {
-    $dotnetExe = $dotnetCommand.Source
+$localDotnet = Join-Path $env:LOCALAPPDATA "dotnet8\dotnet.exe"
+if (Test-Path $localDotnet) {
+    $dotnetExe = $localDotnet
 } else {
-    $local = Join-Path $env:LOCALAPPDATA "dotnet8\dotnet.exe"
-    if (Test-Path $local) {
-        $dotnetExe = $local
+    $dotnetCommand = Get-Command dotnet -ErrorAction SilentlyContinue
+    if ($dotnetCommand) {
+        $dotnetExe = $dotnetCommand.Source
     }
 }
 if (-not $dotnetExe) {
