@@ -193,6 +193,7 @@ namespace DummyWar.Multiplayer
             {
                 return false;
             }
+            PreAcceptFriends();
             hostMode = true;
             accepted = onAccepted;
             Plugin.Info("Steam host started. SteamID64: " + LocalSteamId);
@@ -236,6 +237,39 @@ namespace DummyWar.Multiplayer
             }
             return SteamNative.SteamAPI_ISteamNetworking_SendP2PPacket(
                 networkingInterface, remote, frame, (uint)frame.Length, 2, 0);
+        }
+
+        private static void PreAcceptFriends()
+        {
+            try
+            {
+                IntPtr friends = SteamNative.SteamAPI_SteamFriends_v017();
+                if (friends == IntPtr.Zero)
+                {
+                    Plugin.Warn("SteamFriends interface is unavailable.");
+                    return;
+                }
+                const int immediateFriends = 0x04; // k_EFriendFlagImmediate
+                int count = SteamNative.SteamAPI_ISteamFriends_GetFriendCount(friends, immediateFriends);
+                int accepted = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    ulong friendId = SteamNative.SteamAPI_ISteamFriends_GetFriendByIndex(friends, i, immediateFriends);
+                    if (friendId == 0)
+                    {
+                        continue;
+                    }
+                    if (SteamNative.SteamAPI_ISteamNetworking_AcceptP2PSessionWithUser(networkingInterface, friendId))
+                    {
+                        accepted++;
+                    }
+                }
+                Plugin.Info("Steam P2P pre-accepted " + accepted + "/" + count + " friends.");
+            }
+            catch (Exception ex)
+            {
+                Plugin.Warn("Steam pre-accept friends failed: " + ex.Message);
+            }
         }
 
         internal static void CloseSession(ulong remote)

@@ -26,6 +26,15 @@ namespace DummyWar.Multiplayer
         public static extern IntPtr SteamAPI_SteamUser_v023();
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr SteamAPI_SteamFriends_v017();
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int SteamAPI_ISteamFriends_GetFriendCount(IntPtr self, int friendFlags);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern ulong SteamAPI_ISteamFriends_GetFriendByIndex(IntPtr self, int index, int friendFlags);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern ulong SteamAPI_ISteamUser_GetSteamID(IntPtr self);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
