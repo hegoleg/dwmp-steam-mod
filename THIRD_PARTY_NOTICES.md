@@ -18,7 +18,7 @@ stated.
 - Project: https://github.com/NeighTools/UnityDoorstop
 - License: **LGPL-2.1** (GNU Lesser General Public License v2.1).
 - Files in this package: `winhttp.dll`, `doorstop_config.ini`,
-  `DummyWar_MP.bat`, `DummyWar_MP.vbs` (loader configuration/scripts).
+  `DummyWar_MP.bat` (loader configuration/script).
 - The LGPL license text is available at:
   https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
 - Doorstop is loaded as a separate library; you may replace it with your own

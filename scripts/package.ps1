@@ -32,8 +32,6 @@ New-Item -ItemType Directory -Path $stage -Force | Out-Null
 
 Copy-Item $built (Join-Path $stage "DummyWar.Multiplayer.dll") -Force
 Copy-Item (Join-Path $root "packaging\DummyWar_MP.bat") $stage -Force
-Copy-Item (Join-Path $root "packaging\DummyWar_MP.vbs") $stage -Force
-Copy-Item (Join-Path $root "packaging\DummyWar_MP_AllowFirewall.bat") $stage -Force
 Copy-Item (Join-Path $root "steam_appid.txt") $stage -Force
 Copy-Item (Join-Path $root "DummyWar_MP.example.ini") (Join-Path $stage "DummyWar_MP.ini") -Force
 Copy-Item (Join-Path $root "README.md") $stage -Force
