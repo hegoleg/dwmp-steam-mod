@@ -411,8 +411,8 @@ namespace DummyWar.Multiplayer
                 () => { if (Editor != null) Editor.BackToSetup(); }, 12);
             UIKit.Place((RectTransform)uiBackSetup.Button.transform, new Vector2(0f, 1f),
                 new Vector2(430f, -390f), new Vector2(200f, 32f));
-            uiResend = UIKit.MakeButton(host, "RESEND SCENARIO", "info", UIKit.Muted,
-                SendScenarioNow, 12);
+            uiResend = UIKit.MakeButton(host, "RESEND MAP", "info", UIKit.Muted,
+                () => { SendStartBattle(); SendScenarioNow(); }, 12);
             UIKit.Place((RectTransform)uiResend.Button.transform, new Vector2(0f, 1f),
                 new Vector2(642f, -390f), new Vector2(200f, 32f));
 

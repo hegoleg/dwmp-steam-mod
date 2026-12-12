@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.14 — resend the map until the client is in the scene
+
+- The host now retries `StartBattle` every 3 seconds while a connected
+  client is still not `SceneReady`. This covers a missed StartBattle, a
+  client that connected during a map load, and a host that loaded the map
+  before the handshake finished.
+- The host's `RESEND SCENARIO` button is now **RESEND MAP** and sends
+  `StartBattle` plus the scenario, so a stuck client can be forced into the
+  map without restarting.
+- The client no longer ignores `StartBattle` forever if a previous load
+  never completed: after 10 seconds the load is retried.
+- `dwmp.log` is flushed every 2 seconds, so a running host's log can be read
+  without closing the game.
+- Protocol stays 20; 0.9.12/0.9.13 clients can connect.
+
 ## 0.9.13 — clients no longer wait in the menu
 
 - Fixed the host/client deadlock when the client connected while the host was

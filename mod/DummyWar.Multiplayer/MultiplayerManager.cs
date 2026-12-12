@@ -106,6 +106,8 @@ namespace DummyWar.Multiplayer
         internal bool replicasReady;
         internal bool clientBattleReady;
         internal bool loading;
+        private float loadingAt;
+        private float nextLogFlushAt;
 
         internal string CurrentScene = "";
         internal SandboxEditor Editor;
@@ -278,6 +280,7 @@ namespace DummyWar.Multiplayer
             replicasReady = false;
             clientBattleReady = false;
             loading = false;
+            loadingAt = 0f;
             lastPolledEditing = true;
             lastPolledPossessed = null;
             suppressNextRelease = false;
@@ -319,6 +322,13 @@ namespace DummyWar.Multiplayer
         private void Update()
         {
             DrainActions();
+            // The log writer is buffered; flush it periodically so a running
+            // host's log is readable without quitting the game.
+            if (Time.unscaledTime >= nextLogFlushAt)
+            {
+                nextLogFlushAt = Time.unscaledTime + 2f;
+                Plugin.FlushLog();
+            }
             SteamTransport.Pump();
             UpdateChecker.Tick();
             if (UseSteam)
@@ -334,6 +344,7 @@ namespace DummyWar.Multiplayer
             DrainNetwork();
             UpdateNetworkHealth();
             UpdateBattleSyncRetry();
+            UpdateSceneSyncRetry();
             UpdateEditorSync();
             if (Connected && battleActive && Time.timeScale == 0f) Time.timeScale = 1f;
             UpdateBattleNet();
@@ -1822,8 +1833,16 @@ namespace DummyWar.Multiplayer
             }
             if (loading)
             {
-                Plugin.VerboseInfo("Duplicate StartBattle ignored while loading");
-                return;
+                if (Time.unscaledTime - loadingAt < 10f)
+                {
+                    Plugin.VerboseInfo("Duplicate StartBattle ignored while loading");
+                    return;
+                }
+                // The previous load never completed (usually because the
+                // client was still in the menu when the host sent StartBattle).
+                Plugin.Warn("StartBattle retried after a stuck load (" +
+                    (Time.unscaledTime - loadingAt).ToString("0.0") + " s)");
+                loading = false;
             }
             string map = r.ReadString();
             int mode = r.ReadInt32();
@@ -1839,6 +1858,7 @@ namespace DummyWar.Multiplayer
             Plugin.Info("Client entering battle scene " + map + " (mode " + mode + ")");
             SetStatus("Loading " + MapName(map) + "...");
             loading = true;
+            loadingAt = Time.unscaledTime;
             if (!(IsBattleMap(CurrentScene) && Editor != null && CurrentScene == map))
             {
                 LoadingScreen.Load(map, true);
@@ -1846,6 +1866,7 @@ namespace DummyWar.Multiplayer
             else
             {
                 loading = false;
+                loadingAt = 0f;
                 SendSceneReady();
             }
         }
@@ -2172,6 +2193,7 @@ namespace DummyWar.Multiplayer
             clientSceneReady = false;
             hostSceneReady = false;
             loading = false;
+            loadingAt = 0f;
             HostReady = false;
             ClientReady = false;
             NextReadyCheckAt = 0f;

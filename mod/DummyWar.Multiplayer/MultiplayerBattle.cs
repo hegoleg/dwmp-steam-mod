@@ -31,6 +31,7 @@ namespace DummyWar.Multiplayer
         private UnitDesc lastLocalUnitDesc;
         private float nextClientBattleReadyAt;
         private float nextFightResendAt;
+        private float nextSceneResendAt;
         private float battleReadyDeadline;
         private bool snapshotTimeoutLogged;
         private byte[] lastFightContent;
@@ -1252,6 +1253,59 @@ namespace DummyWar.Multiplayer
             else
             {
                 nextFightResendAt = 0f;
+            }
+        }
+
+        internal void UpdateSceneSyncRetry()
+        {
+            if (!IsHost || !Connected || Clients.Count == 0 ||
+                Editor == null || !IsBattleMap(CurrentScene))
+            {
+                nextSceneResendAt = 0f;
+                return;
+            }
+            bool waiting = false;
+            for (int i = 0; i < Clients.Count; i++)
+            {
+                ClientSession c = Clients[i];
+                if (c != null && !c.SceneReady)
+                {
+                    waiting = true;
+                    break;
+                }
+            }
+            if (!waiting)
+            {
+                nextSceneResendAt = 0f;
+                return;
+            }
+            if (nextSceneResendAt <= 0f)
+            {
+                nextSceneResendAt = Time.unscaledTime + 3f;
+                return;
+            }
+            if (Time.unscaledTime < nextSceneResendAt)
+            {
+                return;
+            }
+            nextSceneResendAt = Time.unscaledTime + 3f;
+            for (int i = 0; i < Clients.Count; i++)
+            {
+                ClientSession c = Clients[i];
+                if (c == null || c.SceneReady)
+                {
+                    continue;
+                }
+                try
+                {
+                    Plugin.Warn("Client " + c.Name +
+                        " is not scene-ready; resending StartBattle");
+                    SendStartBattle(c);
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Error("Resend StartBattle for " + c.Name + " failed: " + ex);
+                }
             }
         }
 
