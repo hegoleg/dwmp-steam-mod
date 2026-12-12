@@ -24,7 +24,7 @@ integration.
 
 - Steam is running and signed in on both machines.
 - Both players use the same game version (0.0.5 Hotfix1) and the same mod
-  build (0.9.2, protocol 12).
+  build (0.9.3, protocol 13).
 - `steam_api64.dll` and `steam_appid.txt` are next to `DummyWar.exe`.
 - Steam friends are **not** required for the public server browser.
 
@@ -50,6 +50,22 @@ use complies with Valve’s Steamworks SDK license.
 6. Host: `LOAD BATTLE FOR BOTH`. Each player builds their own side and presses
    `READY`.
 7. Chat is in the **Chat** tab.
+8. Voice: hold `V` in battle. Only soldiers near you hear you; the sound is
+   attenuated from 2 m to 35 m. Disable it in **Settings**.
+
+### Voice chat
+
+- Capture/encode and decode use Valve's `ISteamUser` voice API
+  (`StartVoiceRecording`, `GetAvailableVoice`, `GetVoice`,
+  `DecompressVoice`); the mod does not ship a codec.
+- The host receives a client's compressed packets, plays them locally, and
+  relays them to the other clients. The host's own voice goes to all clients.
+- Each speaker gets a spatial `AudioSource` attached to their possessed
+  soldier; volume falls off logarithmically with distance.
+- Push-to-talk is `V`. Voice works only in Steam mode and only during a
+  battle. LAN mode has no voice yet.
+- If the microphone is muted or Windows denies microphone access, no voice
+  packets are produced; the rest of the mod is unaffected.
 
 If the list is empty, press `REFRESH NOW`. The browser also refreshes every
 five seconds while you are not in a room. Direct connect by SteamID64 is still
@@ -83,6 +99,11 @@ If `SteamAPI_Init failed` appears:
   delivered to the wrong process. That is not representative of two accounts.
 - The legacy P2P API is used; it is simple and works for this mod, but it is
   not the modern `SteamNetworkingSockets` API.
+- Voice requires a working Windows microphone, Steam running, and Steam mode.
+  It is push-to-talk only; there is no open-mic or separate team radio yet.
+- Voice packets use the same connection as gameplay, which is reliable and
+  ordered. On a poor connection this can add latency compared with a dedicated
+  unreliable voice channel.
 - The host is authoritative. There is no dedicated server, matchmaking or
   anti-cheat.
 - The transport is not encrypted beyond Steam’s P2P/relay handling; play with

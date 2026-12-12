@@ -50,7 +50,8 @@ namespace DummyWar.Multiplayer
         RoomRules = 37,
         PlayerList = 38,
         Kick = 39,
-        YourSide = 40
+        YourSide = 40,
+        Voice = 41
     }
 
     internal struct NetMessage

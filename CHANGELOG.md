@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.3 — proximity voice chat
+
+- Push-to-talk voice on `V` during a battle.
+- Uses Steam Voice: Steam captures and compresses the microphone; the mod
+  sends the compressed packets over the existing P2P transport and decodes
+  them on the receiving side.
+- Voice is positional: an `AudioSource` is placed on the speaker's soldier,
+  with logarithmic attenuation from 2 m to 35 m, so only nearby players hear
+  it.
+- Host relays client voice to the other clients; the host's own voice is sent
+  to everyone.
+- Voice chat can be disabled in `Settings`; the setting is stored in
+  `DummyWar_MP.ini` as `VoiceChat=`.
+- LAN mode has no voice yet (Steam Voice requires the Steam transport).
+- Protocol version 13 (0.9.2 clients are not compatible).
+
 ## 0.9.2 — public server browser and compact UI
 
 - New compact window with `Online / Lobby / Chat / Settings` tabs; it no

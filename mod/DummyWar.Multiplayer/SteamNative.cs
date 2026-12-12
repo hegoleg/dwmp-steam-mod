@@ -114,6 +114,39 @@ namespace DummyWar.Multiplayer
         public static extern ulong SteamAPI_ISteamUser_GetSteamID(IntPtr self);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SteamAPI_ISteamUser_StartVoiceRecording(IntPtr self);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SteamAPI_ISteamUser_StopVoiceRecording(IntPtr self);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int SteamAPI_ISteamUser_GetAvailableVoice(
+            IntPtr self, out uint compressedBytes, IntPtr uncompressedBytes, uint desiredRate);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int SteamAPI_ISteamUser_GetVoice(
+            IntPtr self,
+            [MarshalAs(UnmanagedType.I1)] bool wantCompressed,
+            IntPtr destBuffer,
+            uint destBufferSize,
+            out uint bytesWritten,
+            [MarshalAs(UnmanagedType.I1)] bool wantUncompressed,
+            IntPtr uncompressedDestBuffer,
+            uint uncompressedBufferSize,
+            out uint uncompressedBytesWritten,
+            uint uncompressedDesiredRate);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int SteamAPI_ISteamUser_DecompressVoice(
+            IntPtr self,
+            IntPtr compressed,
+            uint compressedBytes,
+            IntPtr destBuffer,
+            uint destBufferSize,
+            out uint bytesWritten,
+            uint desiredSampleRate);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern IntPtr SteamAPI_SteamNetworking_v006();
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]

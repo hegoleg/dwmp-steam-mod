@@ -82,6 +82,8 @@ namespace DummyWar.Multiplayer
         private Text uiSteamIdText;
         private UIKit.ButtonParts uiCopySettings;
         private Text uiSettingsStatus;
+        private UIKit.ButtonParts uiVoice;
+        private Text uiVoiceHint;
 
         private bool uiBuilt;
         private bool uiDirty = true;
@@ -127,7 +129,7 @@ namespace DummyWar.Multiplayer
                     new Vector2(844f, 34f));
 
                 Text footer = UIKit.Label(uiPanel,
-                    "F7 close · F5 possess · F6 release · Esc menu", 11,
+                    "F7 close · F5 possess · F6 release · V voice · Esc menu", 11,
                     new Color(1f, 1f, 1f, 0.35f), TextAnchor.MiddleLeft);
                 UIKit.Place(footer.rectTransform, new Vector2(0f, 0f), new Vector2(18f, 12f),
                     new Vector2(500f, 18f));
@@ -527,8 +529,21 @@ namespace DummyWar.Multiplayer
             UIKit.Place((RectTransform)uiCopySettings.Button.transform, new Vector2(0f, 1f),
                 new Vector2(286f, -290f), new Vector2(112f, 30f));
 
+            Text voiceLabel = UIKit.Label(root, "VOICE CHAT", 11, UIKit.Muted);
+            UIKit.Place(voiceLabel.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -340f),
+                new Vector2(200f, 16f));
+            uiVoice = UIKit.MakeButton(root, "VOICE CHAT: ON (HOLD V)", "info",
+                UIKit.PanelLight, ToggleVoice, 13);
+            UIKit.Place((RectTransform)uiVoice.Button.transform, new Vector2(0f, 1f),
+                new Vector2(18f, -358f), new Vector2(380f, 34f));
+            uiVoiceHint = UIKit.Label(root, "", 11, UIKit.Muted, TextAnchor.UpperLeft);
+            uiVoiceHint.horizontalOverflow = HorizontalWrapMode.Wrap;
+            uiVoiceHint.verticalOverflow = VerticalWrapMode.Truncate;
+            UIKit.Place(uiVoiceHint.rectTransform, new Vector2(0f, 1f),
+                new Vector2(18f, -400f), new Vector2(380f, 58f));
+
             Text help = UIKit.Label(root,
-                "Steam: launch Steam and Spacewar (app 480), keep the mod's steam_appid.txt next to the game, then use Online to create or join a room. LAN: switch Connection to LAN (TCP), the host shares its IP, the client enters it in Direct Connect. Hotkeys: F7 panel, F5 possess, F6 release.",
+                "Steam: launch Steam and Spacewar (app 480), keep the mod's steam_appid.txt next to the game, then use Online to create or join a room. LAN: switch Connection to LAN (TCP), the host shares its IP, the client enters it in Direct Connect. Hotkeys: F7 panel, F5 possess, F6 release, V voice.",
                 12, UIKit.Muted, TextAnchor.UpperLeft);
             help.horizontalOverflow = HorizontalWrapMode.Wrap;
             help.verticalOverflow = VerticalWrapMode.Truncate;
@@ -1046,6 +1061,19 @@ namespace DummyWar.Multiplayer
             {
                 uiCopySettings.Button.interactable = SteamTransport.LocalSteamId != 0;
             }
+            if (uiVoice != null)
+            {
+                uiVoice.Label.text = VoiceChat.Enabled
+                    ? "VOICE CHAT: ON (HOLD V)" : "VOICE CHAT: OFF";
+                uiVoice.Back.color = VoiceChat.Enabled
+                    ? new Color(0.22f, 0.42f, 0.24f, 0.95f) : UIKit.PanelLight;
+            }
+            if (uiVoiceHint != null)
+            {
+                uiVoiceHint.text = UseSteam
+                    ? "Hold V during a battle. Steam captures the microphone; only soldiers near you hear you, and volume falls off with distance."
+                    : "Voice chat requires Steam mode. LAN mode has no voice yet.";
+            }
             if (uiSettingsStatus != null)
             {
                 uiSettingsStatus.text = UseSteam
@@ -1104,6 +1132,16 @@ namespace DummyWar.Multiplayer
                 ? new Color(0.22f, 0.42f, 0.24f, 0.95f)
                 : new Color(0.11f, 0.125f, 0.14f, 0.92f);
             button.Button.interactable = !(battleActive && !Cooperative);
+        }
+
+        private void ToggleVoice()
+        {
+            VoiceChat.SetEnabled(!VoiceChat.Enabled);
+            Plugin.VoiceChat = VoiceChat.Enabled;
+            Plugin.SaveConfig();
+            SetStatus(VoiceChat.Enabled
+                ? "Voice chat on. Hold V during a battle."
+                : "Voice chat off.");
         }
 
         private void CopySteamId()

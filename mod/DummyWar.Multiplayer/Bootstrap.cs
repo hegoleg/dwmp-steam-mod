@@ -9,7 +9,7 @@ namespace DummyWar.Multiplayer
 {
     internal static class Plugin
     {
-        public const string PluginVersion = "0.9.2";
+        public const string PluginVersion = "0.9.3";
 
         public static int Port = 47821;
         public static string PlayerName = "Player";
@@ -40,6 +40,7 @@ namespace DummyWar.Multiplayer
         public static bool TestRepeatBattle;
         public static bool TestChat;
         public static bool UseSteam;
+        public static bool VoiceChat = true;
 
         private static readonly object logLock = new object();
         private static string baseDir;
@@ -113,6 +114,7 @@ namespace DummyWar.Multiplayer
                 if (values.TryGetValue("TestRepeatBattle", out v) && bool.TryParse(v, out b)) TestRepeatBattle = b;
                 if (values.TryGetValue("TestChat", out v) && bool.TryParse(v, out b)) TestChat = b;
                 if (values.TryGetValue("UseSteam", out v) && bool.TryParse(v, out b)) UseSteam = b;
+                if (values.TryGetValue("VoiceChat", out v) && bool.TryParse(v, out b)) VoiceChat = b;
                 if (!File.Exists(path))
                 {
                     File.WriteAllText(path,
@@ -124,6 +126,7 @@ namespace DummyWar.Multiplayer
                         "AutoPossess=" + AutoPossess + "\n" +
                         "ShowHud=" + ShowHud + "\n" +
                         "UseSteam=" + UseSteam + "\n" +
+                        "VoiceChat=" + VoiceChat + "\n" +
                         "Verbose=False\n");
                 }
             }
@@ -146,6 +149,7 @@ namespace DummyWar.Multiplayer
                     "AutoPossess=" + AutoPossess + "\r\n" +
                     "ShowHud=" + ShowHud + "\r\n" +
                     "UseSteam=" + UseSteam + "\r\n" +
+                    "VoiceChat=" + VoiceChat + "\r\n" +
                     "Verbose=" + Verbose + "\r\n");
             }
             catch

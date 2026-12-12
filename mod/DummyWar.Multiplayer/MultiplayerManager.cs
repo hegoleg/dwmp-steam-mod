@@ -41,7 +41,7 @@ namespace DummyWar.Multiplayer
     [DefaultExecutionOrder(50)]
     internal sealed partial class MultiplayerManager : MonoBehaviour
     {
-        public const int ProtocolVersion = 12;
+        public const int ProtocolVersion = 13;
         public const int MaxClients = 5; // the host plus five clients = six players
 
         public static MultiplayerManager Instance { get; private set; }
@@ -225,6 +225,8 @@ namespace DummyWar.Multiplayer
                 {
                     Plugin.Warn("Steam lobby init failed: " + SteamLobby.Status);
                 }
+                VoiceChat.Enabled = Plugin.VoiceChat;
+                VoiceChat.Init();
             }
             JoinAddress = "127.0.0.1";
             SelectedMap = "CombatZone";
@@ -302,6 +304,7 @@ namespace DummyWar.Multiplayer
             {
                 SteamLobby.Tick();
             }
+            VoiceChat.Tick();
             HandleHotkeys();
             UpdateSceneState();
             PollGameTransitions();
@@ -362,6 +365,13 @@ namespace DummyWar.Multiplayer
             if (Input.GetKeyDown(KeyCode.F6))
             {
                 ReleaseLocalPossession(true);
+            }
+            if (!PanelOpen && VoiceChat.Enabled)
+            {
+                if (Input.GetKeyDown(KeyCode.V))
+                {
+                    VoiceChat.StartTalking();
+                }
             }
         }
 
@@ -556,6 +566,8 @@ namespace DummyWar.Multiplayer
             {
                 if (SteamTransport.Init())
                 {
+                    VoiceChat.Enabled = Plugin.VoiceChat;
+                    VoiceChat.Init();
                     SetStatus("Steam P2P selected. Your SteamID64: " + SteamTransport.LocalSteamId);
                 }
                 else
@@ -1119,6 +1131,61 @@ namespace DummyWar.Multiplayer
             Plugin.Info("Chat: " + line);
         }
 
+        internal void SendHostVoice(byte[] data, uint sequence)
+        {
+            if (!IsHost || data == null || data.Length == 0)
+            {
+                return;
+            }
+            for (int i = 0; i < Clients.Count; i++)
+            {
+                SendVoicePacket(Clients[i], 0, sequence, data);
+            }
+        }
+
+        internal void SendVoiceToHost(byte[] data, uint sequence)
+        {
+            if (!IsClient || data == null || data.Length == 0)
+            {
+                return;
+            }
+            Send(MsgType.Voice, w => WriteVoicePacket(w, 0, sequence, data));
+        }
+
+        internal void RelayClientVoice(ClientSession from, int speaker, uint sequence, byte[] data)
+        {
+            if (!IsHost || from == null || data == null || data.Length == 0)
+            {
+                return;
+            }
+            for (int i = 0; i < Clients.Count; i++)
+            {
+                ClientSession client = Clients[i];
+                if (client != null && client != from)
+                {
+                    SendVoicePacket(client, speaker, sequence, data);
+                }
+            }
+        }
+
+        private void SendVoicePacket(ClientSession to, int speaker, uint sequence, byte[] data)
+        {
+            if (to == null || data == null)
+            {
+                return;
+            }
+            SendTo(to, MsgType.Voice, w => WriteVoicePacket(w, speaker, sequence, data));
+        }
+
+        private static void WriteVoicePacket(
+            BinaryWriter writer, int speaker, uint sequence, byte[] data)
+        {
+            writer.Write(speaker);
+            writer.Write(sequence);
+            writer.Write(data.Length);
+            writer.Write(data);
+        }
+
         internal void RemoveClient(ClientSession session, string reason)
         {
             if (session == null) return;
@@ -1405,6 +1472,9 @@ namespace DummyWar.Multiplayer
                         break;
                     case MsgType.Chat:
                         HandleChat(from, r);
+                        break;
+                    case MsgType.Voice:
+                        VoiceChat.HandlePacket(from, r);
                         break;
                     case MsgType.Kick:
                         if (IsClient)
@@ -1947,6 +2017,7 @@ namespace DummyWar.Multiplayer
                 server.Stop();
                 server = null;
             }
+            VoiceChat.Reset();
         }
 
         private void OnPeerLost(string reason)
@@ -2437,6 +2508,7 @@ namespace DummyWar.Multiplayer
         {
             SteamLobby.Leave();
             CloseSession("Application quitting");
+            VoiceChat.Shutdown();
             SteamTransport.Shutdown();
         }
     }
