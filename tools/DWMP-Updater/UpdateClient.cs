@@ -130,6 +130,10 @@ namespace Dwmp.Updater
                 client.Headers[HttpRequestHeader.UserAgent] = UserAgent;
                 client.Headers[HttpRequestHeader.CacheControl] = "no-cache";
                 client.Headers[HttpRequestHeader.Pragma] = "no-cache";
+                if (uri.Host.Equals("api.github.com", StringComparison.OrdinalIgnoreCase))
+                {
+                    client.Headers[HttpRequestHeader.Accept] = "application/vnd.github.raw";
+                }
             }
         }
 

@@ -11,8 +11,11 @@ namespace Dwmp.Updater
     /// </summary>
     internal sealed class AppConfig
     {
+        // The raw.githubusercontent.com CDN can serve a stale manifest for
+        // several minutes even with a cache-busting query. The GitHub contents
+        // API is authoritative; ask it for the raw file form.
         public const string DefaultManifestUrl =
-            "https://raw.githubusercontent.com/hegoleg/dwmp-steam-mod/main/updates/manifest.txt";
+            "https://api.github.com/repos/hegoleg/dwmp-steam-mod/contents/updates/manifest.txt?ref=main";
 
         private string _gameDir = "";
         private string _manifestUrl = DefaultManifestUrl;
