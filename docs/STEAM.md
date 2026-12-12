@@ -24,9 +24,9 @@ integration.
 
 - Steam is running and signed in on both machines.
 - Both players use the same game version (0.0.5 Hotfix1) and the same mod
-  build (0.9.1, protocol 12).
+  build (0.9.2, protocol 12).
 - `steam_api64.dll` and `steam_appid.txt` are next to `DummyWar.exe`.
-- It is strongly recommended that the two players are Steam friends.
+- Steam friends are **not** required for the public server browser.
 
 `steam_api64.dll` is **not** committed to this repository because it is
 proprietary Valve software. Obtain it from:
@@ -41,13 +41,31 @@ use complies with Valve’s Steamworks SDK license.
 
 1. Start Steam on both PCs and sign in.
 2. Launch DummyWar 0.0.5 with the mod.
-3. Press `F7`. In the offline section, switch **Connection** to
+3. Press `F7`. In **Settings**, switch **Connection** to
    `STEAM P2P (SPACEWAR 480)`.
-4. Host: `CREATE STEAM ROOM`. The host panel displays **SteamID64**.
-5. Client: enter the host’s SteamID64 and press `JOIN ROOM`.
+4. Host: open **Online**, enter a room name and press `CREATE ROOM`. The room
+   is published as a public Steam lobby.
+5. Client: open **Online**. The room appears in `PUBLIC STEAM SERVERS` within
+   a few seconds; click it to join.
 6. Host: `LOAD BATTLE FOR BOTH`. Each player builds their own side and presses
    `READY`.
-7. Chat is in `PLAYERS & CHAT`.
+7. Chat is in the **Chat** tab.
+
+If the list is empty, press `REFRESH NOW`. The browser also refreshes every
+five seconds while you are not in a room. Direct connect by SteamID64 is still
+available in `Online → DIRECT CONNECT`; LAN is in `Settings`.
+
+### How lobby discovery works
+
+- Host: `ISteamMatchmaking::CreateLobby(k_ELobbyTypePublic, 6)` and lobby data
+  keys `game=dummywar`, `protocol`, `name`, `map`, `mode`, `players`, `max`,
+  `password`, `owner`.
+- Client: `RequestLobbyList` with string filters for `game` and `protocol`,
+  then `GetLobbyByIndex` + `GetLobbyData` + `GetLobbyOwner`.
+- The client joins the lobby and connects to its owner over the existing
+  `ISteamNetworking` P2P transport.
+- Lobby call results are polled with `ISteamUtils::IsAPICallCompleted` and
+  `GetAPICallResult`; callback struct packing is not required.
 
 If `SteamAPI_Init failed` appears:
 

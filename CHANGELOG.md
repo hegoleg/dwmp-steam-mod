@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.2 — public server browser and compact UI
+
+- New compact window with `Online / Lobby / Chat / Settings` tabs; it no
+  longer takes over the whole screen.
+- Hosts publish a **public Steam lobby** (up to six players).
+- `Online` lists public rooms with name, map, mode and player count; click a
+  room to join. No friend request is needed.
+- Lobby discovery uses Steam matchmaking call polling
+  (`ISteamUtils::GetAPICallResult`), so it does not depend on callback ABI
+  packing.
+- Joining a room reads the owner SteamID64 and connects over the existing
+  Steam P2P transport; lobby members are pre-accepted.
+- Direct SteamID64 connect and LAN remain as fallbacks.
+- Chat moved to its own tab; settings (name, connection, SteamID64) moved to
+  `Settings`.
+- Disconnect now leaves the Steam lobby, and the host refreshes player counts
+  when someone leaves.
+- Added `SkipBoot=True` test option.
+
 ## 0.9.1 — Steam P2P test transport
 
 - Optional Steam P2P transport using `steam_api64.dll` and Spacewar appid 480.

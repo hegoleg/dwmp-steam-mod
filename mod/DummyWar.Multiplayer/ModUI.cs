@@ -16,55 +16,76 @@ namespace DummyWar.Multiplayer
         private Text uiStatus;
         private Text uiHint;
 
-        private GameObject uiOffline;
-        private InputField uiName;
-        private InputField uiJoinAddress;
-        private Button uiCreate;
-        private UIKit.ButtonParts uiCreateParts;
-        private Text uiJoinLabel;
-        private UIKit.ButtonParts uiTransport;
-        private Button uiJoin;
+        private UIKit.ButtonParts[] uiTabs = new UIKit.ButtonParts[4];
+        private GameObject uiTabOnline;
+        private GameObject uiTabLobby;
+        private GameObject uiTabChat;
+        private GameObject uiTabSettings;
+        private int uiTabIndex;
 
-        private GameObject uiHost;
-        private Text uiHostAddress;
+        // Online tab
+        private Text uiOnlineAccount;
+        private Text uiOnlineCount;
+        private Text uiOnlineSteamStatus;
+        private Text[] uiServerLabels = new Text[5];
+        private UIKit.ButtonParts[] uiServerButtons = new UIKit.ButtonParts[5];
+        private Text uiServerEmpty;
+        private UIKit.ButtonParts uiRefreshServers;
+        private InputField uiRoomName;
+        private Button uiCreate;
+        private InputField uiJoinAddress;
+        private Button uiJoin;
+        private Text uiJoinLabel;
+
+        // Lobby tab
+        private Text uiLobbyRole;
+        private Text uiLobbyAddress;
         private UIKit.ButtonParts uiCopySteam;
-        private Text uiHostRemote;
-        private Text uiHostSideLabel;
+        private Text uiLobbyPlayers;
+        private Text uiLobbyMembers;
+        private UIKit.ButtonParts uiLobbyDisconnect;
+        private Text uiLobbyIdle;
+        private GameObject uiHostRoot;
+        private GameObject uiClientRoot;
+
         private Text uiMapValue;
-        private UIKit.ButtonParts[] uiSideHost = new UIKit.ButtonParts[2];
         private UIKit.ButtonParts uiMapPrev;
         private UIKit.ButtonParts uiMapNext;
+        private UIKit.ButtonParts uiModeKill;
+        private UIKit.ButtonParts uiModeCoop;
+        private UIKit.ButtonParts[] uiSideHost = new UIKit.ButtonParts[2];
         private UIKit.ButtonParts uiLoadBattle;
         private UIKit.ButtonParts uiStartFight;
+        private Text uiReadyHostText;
         private UIKit.ButtonParts uiBackSetup;
         private UIKit.ButtonParts uiResend;
-        private UIKit.ButtonParts uiHostDisconnect;
-        private UIKit.ButtonParts uiModeKill;
-        private UIKit.ButtonParts uiModeCapture;
-        private Text uiReadyHostText;
 
-        private GameObject uiClient;
         private Text uiClientHost;
         private UIKit.ButtonParts[] uiSideClient = new UIKit.ButtonParts[2];
+        private UIKit.ButtonParts uiClientModeKill;
+        private UIKit.ButtonParts uiClientModeCoop;
+        private UIKit.ButtonParts uiReadyClient;
+        private Text uiClientReadyText;
         private Text uiClientBattle;
         private UIKit.ButtonParts uiPossess;
         private UIKit.ButtonParts uiRelease;
         private Text uiClientControlling;
-        private UIKit.ButtonParts uiClientDisconnect;
-        private Text uiClientMode;
-        private UIKit.ButtonParts uiClientModeKill;
-        private UIKit.ButtonParts uiClientModeCapture;
-        private UIKit.ButtonParts uiReadyClient;
-        private Text uiClientReadyText;
 
-        private RectTransform uiLobbyPanel;
-        private Text uiPlayersLabel;
+        // Chat tab
         private Text uiChatLog;
         private InputField uiChatInput;
-        private Button uiChatSend;
+        private UIKit.ButtonParts uiChatSend;
+
+        // Settings tab
+        private InputField uiName;
+        private UIKit.ButtonParts uiTransport;
+        private Text uiSteamIdText;
+        private UIKit.ButtonParts uiCopySettings;
+        private Text uiSettingsStatus;
 
         private bool uiBuilt;
         private bool uiDirty = true;
+        private int uiLastRole = -1;
 
         private void BuildUi()
         {
@@ -81,25 +102,40 @@ namespace DummyWar.Multiplayer
                 {
                     uiCanvas.gameObject.AddComponent<GraphicRaycaster>();
                 }
-                Image panel = UIKit.Box(uiCanvas.transform, "DWMP Panel", new Color(0.045f, 0.052f, 0.06f, 0.97f));
+                Image panel = UIKit.Box(uiCanvas.transform, "DWMP Panel",
+                    new Color(0.045f, 0.052f, 0.06f, 1f));
                 panel.raycastTarget = true;
                 uiPanel = panel.rectTransform;
-                UIKit.Place(uiPanel, new Vector2(1f, 1f), new Vector2(-16f, -16f), new Vector2(460f, 660f));
+                UIKit.Place(uiPanel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 600f));
 
-                uiTitle = UIKit.Label(uiPanel, ModText.T("DUMMYWAR MULTIPLAYER"), 24, UIKit.Accent, TextAnchor.MiddleLeft, true);
-                UIKit.Place(uiTitle.rectTransform, new Vector2(0f, 1f), new Vector2(20f, -14f), new Vector2(420f, 30f));
-                uiHint = UIKit.Label(uiPanel, ModText.T("LAN co-op / PvP · mod ") + Plugin.PluginVersion, 12, UIKit.Muted);
-                UIKit.Place(uiHint.rectTransform, new Vector2(0f, 1f), new Vector2(20f, -42f), new Vector2(420f, 18f));
-                uiStatus = UIKit.Label(uiPanel, ModText.T("Multiplayer is off"), 13, UIKit.Text, TextAnchor.UpperLeft);
+                uiTitle = UIKit.Label(uiPanel, "DUMMYWAR MULTIPLAYER", 22, UIKit.Accent,
+                    TextAnchor.MiddleLeft, true);
+                UIKit.Place(uiTitle.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -12f),
+                    new Vector2(500f, 28f));
+                uiHint = UIKit.Label(uiPanel, "Steam server browser · mod " + Plugin.PluginVersion,
+                    12, UIKit.Muted);
+                UIKit.Place(uiHint.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -38f),
+                    new Vector2(620f, 18f));
+
+                BuildTabs();
+
+                uiStatus = UIKit.Label(uiPanel, "Multiplayer is off", 13, UIKit.Text,
+                    TextAnchor.MiddleLeft);
                 uiStatus.horizontalOverflow = HorizontalWrapMode.Wrap;
                 uiStatus.verticalOverflow = VerticalWrapMode.Truncate;
-                UIKit.Place(uiStatus.rectTransform, new Vector2(0f, 1f), new Vector2(20f, -62f), new Vector2(420f, 38f));
+                UIKit.Place(uiStatus.rectTransform, new Vector2(0f, 0f), new Vector2(18f, 40f),
+                    new Vector2(844f, 34f));
 
-                BuildOfflineSection();
-                BuildHostSection();
-                BuildClientSection();
-                BuildLobbyPanel();
-                BuildFooter();
+                Text footer = UIKit.Label(uiPanel,
+                    "F7 close · F5 possess · F6 release · Esc menu", 11,
+                    new Color(1f, 1f, 1f, 0.35f), TextAnchor.MiddleLeft);
+                UIKit.Place(footer.rectTransform, new Vector2(0f, 0f), new Vector2(18f, 12f),
+                    new Vector2(500f, 18f));
+
+                BuildOnlineTab();
+                BuildLobbyTab();
+                BuildChatTab();
+                BuildSettingsTab();
             }
             finally
             {
@@ -107,7 +143,7 @@ namespace DummyWar.Multiplayer
             }
             uiBuilt = true;
             uiDirty = true;
-            RefreshUi();
+            SetTab(0);
         }
 
         private void EnsureEventSystem()
@@ -142,157 +178,306 @@ namespace DummyWar.Multiplayer
             }
         }
 
-        private void BuildOfflineSection()
+        private void BuildTabs()
         {
-            RectTransform offlineRoot = UIKit.Node(uiPanel, "Offline");
-            UIKit.Fill(offlineRoot);
-            uiOffline = offlineRoot.gameObject;
-            Text nameLabel = UIKit.Label(uiOffline.transform, ModText.T("Your name"), 13, UIKit.Muted);
-            UIKit.Place(nameLabel.rectTransform, new Vector2(0f, 1f), new Vector2(20f, -110f), new Vector2(100f, 20f));
-            uiName = UIKit.MakeInput(uiOffline.transform, PlayerName, ModText.T("Player name"), v => { PlayerName = v; Plugin.SaveConfig(); }, 16, 32);
-            UIKit.Place(((RectTransform)uiName.transform), new Vector2(0f, 1f), new Vector2(20f, -132f), new Vector2(420f, 34f));
-
-            uiCreateParts = UIKit.MakeButton(uiOffline.transform, ModText.T("CREATE ROOM (HOST)"), "flag", UIKit.Accent, CreateRoom, 16);
-            uiCreate = uiCreateParts.Button;
-            UIKit.Place((RectTransform)uiCreate.transform, new Vector2(0f, 1f), new Vector2(20f, -178f), new Vector2(420f, 38f));
-
-            uiJoinLabel = UIKit.Label(uiOffline.transform, ModText.T("Host LAN address"), 13, UIKit.Muted);
-            UIKit.Place(uiJoinLabel.rectTransform, new Vector2(0f, 1f), new Vector2(20f, -230f), new Vector2(200f, 20f));
-            uiJoinAddress = UIKit.MakeInput(uiOffline.transform, JoinAddress, "192.168.1.50", v => JoinAddress = v, 16, 64);
-            UIKit.Place((RectTransform)uiJoinAddress.transform, new Vector2(0f, 1f), new Vector2(20f, -252f), new Vector2(420f, 34f));
-
-            uiJoin = UIKit.MakeButton(uiOffline.transform, ModText.T("JOIN ROOM"), "target", UIKit.Good, () => JoinRoom(JoinAddress), 16).Button;
-            UIKit.Place((RectTransform)uiJoin.transform, new Vector2(0f, 1f), new Vector2(20f, -298f), new Vector2(420f, 38f));
-
-            Text transportLabel = UIKit.Label(uiOffline.transform, ModText.T("Connection"), 13, UIKit.Muted);
-            UIKit.Place(transportLabel.rectTransform, new Vector2(0f, 1f), new Vector2(20f, -344f), new Vector2(200f, 20f));
-            uiTransport = UIKit.MakeButton(uiOffline.transform, ModText.T("LAN (TCP)"), "info", UIKit.PanelLight, ToggleTransport, 14);
-            UIKit.Place((RectTransform)uiTransport.Button.transform, new Vector2(0f, 1f), new Vector2(20f, -366f), new Vector2(420f, 34f));
-
-            Text help = UIKit.Label(uiOffline.transform,
-                ModText.T("LAN: share the host IP. Steam: start Steam + Spacewar 480, switch to STEAM P2P, host creates a room and shares SteamID64. All players build their own side and press READY. F7 panel, F5 possess, F6 release."), 12, UIKit.Muted, TextAnchor.UpperLeft);
-            help.horizontalOverflow = HorizontalWrapMode.Wrap;
-            help.verticalOverflow = VerticalWrapMode.Truncate;
-            UIKit.Place(help.rectTransform, new Vector2(0f, 1f), new Vector2(20f, -412f), new Vector2(420f, 96f));
+            string[] labels = { "ONLINE", "LOBBY", "CHAT", "SETTINGS" };
+            string[] icons = { "target", "flag", "info", "info" };
+            for (int i = 0; i < 4; i++)
+            {
+                int index = i;
+                uiTabs[i] = UIKit.MakeButton(uiPanel, labels[i], icons[i], UIKit.PanelLight,
+                    () => SetTab(index), 14);
+                UIKit.Place((RectTransform)uiTabs[i].Button.transform, new Vector2(0f, 1f),
+                    new Vector2(18f + i * 214f, -58f), new Vector2(206f, 34f));
+            }
         }
 
-        private void BuildHostSection()
+        private RectTransform TabRoot(string name)
         {
-            RectTransform hostRoot = UIKit.Node(uiPanel, "Host");
-            UIKit.Fill(hostRoot);
-            uiHost = hostRoot.gameObject;
-            float y = -108f;
-            uiHostAddress = UIKit.Label(uiHost.transform, "", 13, UIKit.Muted);
-            uiHostAddress.horizontalOverflow = HorizontalWrapMode.Wrap;
-            UIKit.Place(uiHostAddress.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 16f), new Vector2(290f, 36f));
-            uiCopySteam = UIKit.MakeButton(uiHost.transform, ModText.T("COPY ID"), "info", UIKit.Accent, CopySteamId, 13);
-            UIKit.Place((RectTransform)uiCopySteam.Button.transform, new Vector2(0f, 1f), new Vector2(320f, y - 16f), new Vector2(120f, 32f));
-            uiHostRemote = UIKit.Label(uiHost.transform, "", 14, UIKit.Text);
-            UIKit.Place(uiHostRemote.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 56f), new Vector2(420f, 24f));
-            uiHostSideLabel = UIKit.Label(uiHost.transform, ModText.T("Your side"), 13, UIKit.Muted);
-            UIKit.Place(uiHostSideLabel.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 88f), new Vector2(200f, 20f));
-            uiSideHost[0] = UIKit.MakeButton(uiHost.transform, ModText.T("Alpha"), "flag", UIKit.Accent, () => SendSide(0), 15);
-            UIKit.Place((RectTransform)uiSideHost[0].Button.transform, new Vector2(0f, 1f), new Vector2(20f, y - 112f), new Vector2(200f, 34f));
-            uiSideHost[1] = UIKit.MakeButton(uiHost.transform, ModText.T("Bravo"), "flag", UIKit.Bad, () => SendSide(1), 15);
-            UIKit.Place((RectTransform)uiSideHost[1].Button.transform, new Vector2(0f, 1f), new Vector2(240f, y - 112f), new Vector2(200f, 34f));
-
-            Text mapLabel = UIKit.Label(uiHost.transform, ModText.T("Map"), 13, UIKit.Muted);
-            UIKit.Place(mapLabel.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 158f), new Vector2(100f, 20f));
-            uiMapValue = UIKit.Label(uiHost.transform, "", 15, UIKit.Text, TextAnchor.MiddleCenter, true);
-            UIKit.Place(uiMapValue.rectTransform, new Vector2(0f, 1f), new Vector2(110f, y - 182f), new Vector2(240f, 36f));
-            uiMapPrev = UIKit.MakeButton(uiHost.transform, "", "back", UIKit.PanelLight, () => CycleMap(-1), 16);
-            UIKit.Place((RectTransform)uiMapPrev.Button.transform, new Vector2(0f, 1f), new Vector2(20f, y - 182f), new Vector2(44f, 36f));
-            uiMapNext = UIKit.MakeButton(uiHost.transform, "", "next", UIKit.PanelLight, () => CycleMap(1), 16);
-            UIKit.Place((RectTransform)uiMapNext.Button.transform, new Vector2(0f, 1f), new Vector2(396f, y - 182f), new Vector2(44f, 36f));
-
-            Text modeLabel = UIKit.Label(uiHost.transform, ModText.T("Room play"), 13, UIKit.Muted);
-            UIKit.Place(modeLabel.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 228f), new Vector2(200f, 20f));
-            uiModeKill = UIKit.MakeButton(uiHost.transform, ModText.T("VERSUS"), "target", UIKit.Accent, () => SetRoomRules(false), 14);
-            UIKit.Place((RectTransform)uiModeKill.Button.transform, new Vector2(0f, 1f), new Vector2(20f, y - 252f), new Vector2(200f, 34f));
-            uiModeCapture = UIKit.MakeButton(uiHost.transform, ModText.T("CO-OP"), "flag", UIKit.Good, () => SetRoomRules(true), 14);
-            UIKit.Place((RectTransform)uiModeCapture.Button.transform, new Vector2(0f, 1f), new Vector2(240f, y - 252f), new Vector2(200f, 34f));
-
-            uiLoadBattle = UIKit.MakeButton(uiHost.transform, ModText.T("LOAD BATTLE FOR BOTH"), "play", UIKit.Good, SendStartBattle, 16);
-            UIKit.Place((RectTransform)uiLoadBattle.Button.transform, new Vector2(0f, 1f), new Vector2(20f, y - 298f), new Vector2(420f, 38f));
-
-            uiStartFight = UIKit.MakeButton(uiHost.transform, ModText.T("READY TO START"), "play", UIKit.Good, ToggleLocalReady, 16);
-            UIKit.Place((RectTransform)uiStartFight.Button.transform, new Vector2(0f, 1f), new Vector2(20f, y - 344f), new Vector2(420f, 38f));
-            uiReadyHostText = UIKit.Label(uiHost.transform, "", 12, UIKit.Muted);
-            UIKit.Place(uiReadyHostText.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 388f), new Vector2(420f, 22f));
-
-            uiBackSetup = UIKit.MakeButton(uiHost.transform, ModText.T("BACK TO SETUP"), "back", UIKit.Accent, () => { if (Editor != null) Editor.BackToSetup(); }, 15);
-            UIKit.Place((RectTransform)uiBackSetup.Button.transform, new Vector2(0f, 1f), new Vector2(20f, y - 416f), new Vector2(420f, 36f));
-            uiResend = UIKit.MakeButton(uiHost.transform, ModText.T("RESEND SCENARIO"), "info", UIKit.Muted, SendScenarioNow, 14);
-            UIKit.Place((RectTransform)uiResend.Button.transform, new Vector2(0f, 1f), new Vector2(20f, y - 458f), new Vector2(420f, 30f));
-
-            uiHostDisconnect = UIKit.MakeButton(uiHost.transform, ModText.T("DISCONNECT / CLOSE ROOM"), "back", UIKit.Bad, () => CloseSession("Disconnected"), 14);
-            UIKit.Place((RectTransform)uiHostDisconnect.Button.transform, new Vector2(0f, 1f), new Vector2(20f, y - 498f), new Vector2(420f, 32f));
+            RectTransform root = UIKit.Node(uiPanel, name);
+            UIKit.Fill(root);
+            return root;
         }
 
-        private void BuildClientSection()
+        private void BuildOnlineTab()
         {
-            RectTransform clientRoot = UIKit.Node(uiPanel, "Client");
-            UIKit.Fill(clientRoot);
-            uiClient = clientRoot.gameObject;
-            float y = -108f;
-            uiClientHost = UIKit.Label(uiClient.transform, "", 14, UIKit.Text);
+            RectTransform root = TabRoot("Online");
+            uiTabOnline = root.gameObject;
+
+            Text header = UIKit.Label(root, "PUBLIC STEAM SERVERS", 15, UIKit.Accent,
+                TextAnchor.MiddleLeft, true);
+            UIKit.Place(header.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -100f),
+                new Vector2(400f, 22f));
+            uiOnlineCount = UIKit.Label(root, "", 12, UIKit.Muted, TextAnchor.MiddleLeft);
+            UIKit.Place(uiOnlineCount.rectTransform, new Vector2(0f, 1f), new Vector2(420f, -100f),
+                new Vector2(260f, 22f));
+
+            for (int i = 0; i < 5; i++)
+            {
+                int index = i;
+                uiServerButtons[i] = UIKit.MakeButton(root, "", "target", UIKit.PanelLight,
+                    () => JoinLobbyIndex(index), 12);
+                uiServerLabels[i] = uiServerButtons[i].Label;
+                uiServerLabels[i].alignment = TextAnchor.MiddleLeft;
+                UIKit.Place((RectTransform)uiServerButtons[i].Button.transform,
+                    new Vector2(0f, 1f), new Vector2(18f, -128f - i * 46f), new Vector2(662f, 40f));
+            }
+
+            uiServerEmpty = UIKit.Label(root, "", 13, UIKit.Muted, TextAnchor.MiddleCenter);
+            uiServerEmpty.horizontalOverflow = HorizontalWrapMode.Wrap;
+            uiServerEmpty.verticalOverflow = VerticalWrapMode.Truncate;
+            UIKit.Place(uiServerEmpty.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -140f),
+                new Vector2(662f, 180f));
+
+            uiRefreshServers = UIKit.MakeButton(root, "REFRESH NOW", "info", UIKit.Accent,
+                RefreshServers, 13);
+            UIKit.Place((RectTransform)uiRefreshServers.Button.transform,
+                new Vector2(0f, 1f), new Vector2(18f, -374f), new Vector2(180f, 32f));
+            Text autoRefresh = UIKit.Label(root, "Auto-refresh every 5 s", 12, UIKit.Muted);
+            UIKit.Place(autoRefresh.rectTransform, new Vector2(0f, 1f), new Vector2(210f, -374f),
+                new Vector2(470f, 32f));
+
+            uiOnlineSteamStatus = UIKit.Label(root, "", 12, UIKit.Muted, TextAnchor.UpperLeft);
+            uiOnlineSteamStatus.horizontalOverflow = HorizontalWrapMode.Wrap;
+            uiOnlineSteamStatus.verticalOverflow = VerticalWrapMode.Truncate;
+            UIKit.Place(uiOnlineSteamStatus.rectTransform, new Vector2(0f, 1f),
+                new Vector2(18f, -414f), new Vector2(662f, 46f));
+
+            // Right column: room creation and direct connect.
+            Text playerHeader = UIKit.Label(root, "PLAYING AS", 11, UIKit.Muted);
+            UIKit.Place(playerHeader.rectTransform, new Vector2(0f, 1f), new Vector2(700f, -100f),
+                new Vector2(162f, 16f));
+            uiOnlineAccount = UIKit.Label(root, "", 12, UIKit.Text, TextAnchor.MiddleLeft);
+            UIKit.Place(uiOnlineAccount.rectTransform, new Vector2(0f, 1f), new Vector2(700f, -118f),
+                new Vector2(162f, 34f));
+
+            Text roomLabel = UIKit.Label(root, "ROOM NAME", 11, UIKit.Muted);
+            UIKit.Place(roomLabel.rectTransform, new Vector2(0f, 1f), new Vector2(700f, -158f),
+                new Vector2(162f, 16f));
+            uiRoomName = UIKit.MakeInput(root, RoomName, "My room", v => RoomName = v, 14, 40);
+            UIKit.Place((RectTransform)uiRoomName.transform, new Vector2(0f, 1f),
+                new Vector2(700f, -176f), new Vector2(162f, 34f));
+
+            uiCreate = UIKit.MakeButton(root, "CREATE ROOM", "play", UIKit.Good, CreateRoom, 13).Button;
+            UIKit.Place((RectTransform)uiCreate.transform, new Vector2(0f, 1f),
+                new Vector2(700f, -220f), new Vector2(162f, 38f));
+
+            uiJoinLabel = UIKit.Label(root, "DIRECT CONNECT", 11, UIKit.Muted);
+            UIKit.Place(uiJoinLabel.rectTransform, new Vector2(0f, 1f), new Vector2(700f, -270f),
+                new Vector2(162f, 16f));
+            uiJoinAddress = UIKit.MakeInput(root, JoinAddress, "7656119...",
+                v => JoinAddress = v, 14, 64);
+            UIKit.Place((RectTransform)uiJoinAddress.transform, new Vector2(0f, 1f),
+                new Vector2(700f, -288f), new Vector2(162f, 34f));
+            uiJoin = UIKit.MakeButton(root, "JOIN", "target", UIKit.Accent,
+                () => JoinRoom(JoinAddress), 13).Button;
+            UIKit.Place((RectTransform)uiJoin.transform, new Vector2(0f, 1f),
+                new Vector2(700f, -330f), new Vector2(162f, 34f));
+
+            Text netHint = UIKit.Label(root,
+                "Public rooms appear here automatically. LAN join and connection type are in Settings.",
+                11, UIKit.Muted, TextAnchor.UpperLeft);
+            netHint.horizontalOverflow = HorizontalWrapMode.Wrap;
+            UIKit.Place(netHint.rectTransform, new Vector2(0f, 1f), new Vector2(700f, -380f),
+                new Vector2(162f, 60f));
+        }
+
+        private void BuildLobbyTab()
+        {
+            RectTransform root = TabRoot("Lobby");
+            uiTabLobby = root.gameObject;
+
+            uiLobbyRole = UIKit.Label(root, "Not in a room", 15, UIKit.Accent,
+                TextAnchor.MiddleLeft, true);
+            UIKit.Place(uiLobbyRole.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -100f),
+                new Vector2(380f, 22f));
+            uiLobbyAddress = UIKit.Label(root, "", 12, UIKit.Muted, TextAnchor.UpperLeft);
+            uiLobbyAddress.horizontalOverflow = HorizontalWrapMode.Wrap;
+            uiLobbyAddress.verticalOverflow = VerticalWrapMode.Truncate;
+            UIKit.Place(uiLobbyAddress.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -124f),
+                new Vector2(272f, 42f));
+            uiCopySteam = UIKit.MakeButton(root, "COPY ID", "info", UIKit.PanelLight, CopySteamId, 12);
+            UIKit.Place((RectTransform)uiCopySteam.Button.transform, new Vector2(0f, 1f),
+                new Vector2(296f, -126f), new Vector2(102f, 30f));
+
+            Text playersHeader = UIKit.Label(root, "PLAYERS", 11, UIKit.Muted);
+            UIKit.Place(playersHeader.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -170f),
+                new Vector2(200f, 16f));
+            uiLobbyPlayers = UIKit.Label(root, "", 13, UIKit.Text, TextAnchor.UpperLeft);
+            uiLobbyPlayers.horizontalOverflow = HorizontalWrapMode.Wrap;
+            uiLobbyPlayers.verticalOverflow = VerticalWrapMode.Truncate;
+            UIKit.Place(uiLobbyPlayers.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -190f),
+                new Vector2(380f, 176f));
+
+            Text steamHeader = UIKit.Label(root, "STEAM LOBBY", 11, UIKit.Muted);
+            UIKit.Place(steamHeader.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -368f),
+                new Vector2(200f, 16f));
+            uiLobbyMembers = UIKit.Label(root, "", 12, UIKit.Muted, TextAnchor.UpperLeft);
+            uiLobbyMembers.horizontalOverflow = HorizontalWrapMode.Wrap;
+            uiLobbyMembers.verticalOverflow = VerticalWrapMode.Truncate;
+            UIKit.Place(uiLobbyMembers.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -386f),
+                new Vector2(380f, 42f));
+
+            uiLobbyDisconnect = UIKit.MakeButton(root, "DISCONNECT", "back", UIKit.Bad,
+                () => CloseSession("Disconnected"), 13);
+            UIKit.Place((RectTransform)uiLobbyDisconnect.Button.transform, new Vector2(0f, 1f),
+                new Vector2(18f, -430f), new Vector2(180f, 34f));
+
+            uiLobbyIdle = UIKit.Label(root,
+                "Create or join a room in the Online tab.", 13, UIKit.Muted, TextAnchor.MiddleCenter);
+            UIKit.Place(uiLobbyIdle.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -180f),
+                new Vector2(410f, 60f));
+
+            BuildHostControls(root);
+            BuildClientControls(root);
+        }
+
+        private void BuildHostControls(RectTransform root)
+        {
+            RectTransform host = UIKit.Node(root, "HostControls");
+            UIKit.Fill(host);
+            uiHostRoot = host.gameObject;
+
+            Text mapLabel = UIKit.Label(host, "MAP", 11, UIKit.Muted);
+            UIKit.Place(mapLabel.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -100f),
+                new Vector2(200f, 16f));
+            uiMapPrev = UIKit.MakeButton(host, "", "back", UIKit.PanelLight, () => CycleMap(-1), 14);
+            UIKit.Place((RectTransform)uiMapPrev.Button.transform, new Vector2(0f, 1f),
+                new Vector2(430f, -118f), new Vector2(44f, 34f));
+            uiMapValue = UIKit.Label(host, "", 14, UIKit.Text, TextAnchor.MiddleCenter, true);
+            UIKit.Place(uiMapValue.rectTransform, new Vector2(0f, 1f), new Vector2(482f, -118f),
+                new Vector2(308f, 34f));
+            uiMapNext = UIKit.MakeButton(host, "", "next", UIKit.PanelLight, () => CycleMap(1), 14);
+            UIKit.Place((RectTransform)uiMapNext.Button.transform, new Vector2(0f, 1f),
+                new Vector2(798f, -118f), new Vector2(44f, 34f));
+
+            Text modeLabel = UIKit.Label(host, "ROOM PLAY", 11, UIKit.Muted);
+            UIKit.Place(modeLabel.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -160f),
+                new Vector2(200f, 16f));
+            uiModeKill = UIKit.MakeButton(host, "VERSUS", "target", UIKit.Accent,
+                () => SetRoomRules(false), 13);
+            UIKit.Place((RectTransform)uiModeKill.Button.transform, new Vector2(0f, 1f),
+                new Vector2(430f, -178f), new Vector2(200f, 34f));
+            uiModeCoop = UIKit.MakeButton(host, "CO-OP", "flag", UIKit.Good,
+                () => SetRoomRules(true), 13);
+            UIKit.Place((RectTransform)uiModeCoop.Button.transform, new Vector2(0f, 1f),
+                new Vector2(642f, -178f), new Vector2(200f, 34f));
+
+            Text sideLabel = UIKit.Label(host, "YOUR SIDE", 11, UIKit.Muted);
+            UIKit.Place(sideLabel.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -220f),
+                new Vector2(200f, 16f));
+            uiSideHost[0] = UIKit.MakeButton(host, "ALPHA", "flag", UIKit.Accent,
+                () => SendSide(0), 13);
+            UIKit.Place((RectTransform)uiSideHost[0].Button.transform, new Vector2(0f, 1f),
+                new Vector2(430f, -238f), new Vector2(200f, 34f));
+            uiSideHost[1] = UIKit.MakeButton(host, "BRAVO", "flag", UIKit.Bad,
+                () => SendSide(1), 13);
+            UIKit.Place((RectTransform)uiSideHost[1].Button.transform, new Vector2(0f, 1f),
+                new Vector2(642f, -238f), new Vector2(200f, 34f));
+
+            uiLoadBattle = UIKit.MakeButton(host, "LOAD BATTLE FOR BOTH", "play", UIKit.Good,
+                SendStartBattle, 14);
+            UIKit.Place((RectTransform)uiLoadBattle.Button.transform, new Vector2(0f, 1f),
+                new Vector2(430f, -282f), new Vector2(412f, 36f));
+
+            uiStartFight = UIKit.MakeButton(host, "READY TO START", "play", UIKit.Good,
+                ToggleLocalReady, 14);
+            UIKit.Place((RectTransform)uiStartFight.Button.transform, new Vector2(0f, 1f),
+                new Vector2(430f, -326f), new Vector2(412f, 36f));
+            uiReadyHostText = UIKit.Label(host, "", 11, UIKit.Muted);
+            UIKit.Place(uiReadyHostText.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -364f),
+                new Vector2(412f, 20f));
+
+            uiBackSetup = UIKit.MakeButton(host, "BACK TO SETUP", "back", UIKit.Accent,
+                () => { if (Editor != null) Editor.BackToSetup(); }, 12);
+            UIKit.Place((RectTransform)uiBackSetup.Button.transform, new Vector2(0f, 1f),
+                new Vector2(430f, -390f), new Vector2(200f, 32f));
+            uiResend = UIKit.MakeButton(host, "RESEND SCENARIO", "info", UIKit.Muted,
+                SendScenarioNow, 12);
+            UIKit.Place((RectTransform)uiResend.Button.transform, new Vector2(0f, 1f),
+                new Vector2(642f, -390f), new Vector2(200f, 32f));
+        }
+
+        private void BuildClientControls(RectTransform root)
+        {
+            RectTransform client = UIKit.Node(root, "ClientControls");
+            UIKit.Fill(client);
+            uiClientRoot = client.gameObject;
+
+            uiClientHost = UIKit.Label(client, "", 13, UIKit.Text, TextAnchor.UpperLeft);
             uiClientHost.horizontalOverflow = HorizontalWrapMode.Wrap;
-            UIKit.Place(uiClientHost.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 18f), new Vector2(420f, 40f));
-            Text sideLabel = UIKit.Label(uiClient.transform, ModText.T("Your side"), 13, UIKit.Muted);
-            UIKit.Place(sideLabel.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 62f), new Vector2(200f, 20f));
-            uiSideClient[0] = UIKit.MakeButton(uiClient.transform, ModText.T("Alpha"), "flag", UIKit.Accent, () => SendSide(0), 15);
-            UIKit.Place((RectTransform)uiSideClient[0].Button.transform, new Vector2(0f, 1f), new Vector2(20f, y - 86f), new Vector2(200f, 34f));
-            uiSideClient[1] = UIKit.MakeButton(uiClient.transform, ModText.T("Bravo"), "flag", UIKit.Bad, () => SendSide(1), 15);
-            UIKit.Place((RectTransform)uiSideClient[1].Button.transform, new Vector2(0f, 1f), new Vector2(240f, y - 86f), new Vector2(200f, 34f));
+            UIKit.Place(uiClientHost.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -100f),
+                new Vector2(412f, 36f));
 
-            uiClientMode = UIKit.Label(uiClient.transform, ModText.T("Room play"), 13, UIKit.Muted);
-            UIKit.Place(uiClientMode.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 132f), new Vector2(420f, 20f));
-            uiClientModeKill = UIKit.MakeButton(uiClient.transform, ModText.T("VERSUS"), "target", UIKit.Accent, () => SetRoomRules(false), 14);
-            UIKit.Place((RectTransform)uiClientModeKill.Button.transform, new Vector2(0f, 1f), new Vector2(20f, y - 154f), new Vector2(200f, 32f));
-            uiClientModeCapture = UIKit.MakeButton(uiClient.transform, ModText.T("CO-OP"), "flag", UIKit.Good, () => SetRoomRules(true), 14);
-            UIKit.Place((RectTransform)uiClientModeCapture.Button.transform, new Vector2(0f, 1f), new Vector2(240f, y - 154f), new Vector2(200f, 32f));
+            Text sideLabel = UIKit.Label(client, "YOUR SIDE", 11, UIKit.Muted);
+            UIKit.Place(sideLabel.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -142f),
+                new Vector2(200f, 16f));
+            uiSideClient[0] = UIKit.MakeButton(client, "ALPHA", "flag", UIKit.Accent,
+                () => SendSide(0), 13);
+            UIKit.Place((RectTransform)uiSideClient[0].Button.transform, new Vector2(0f, 1f),
+                new Vector2(430f, -160f), new Vector2(200f, 34f));
+            uiSideClient[1] = UIKit.MakeButton(client, "BRAVO", "flag", UIKit.Bad,
+                () => SendSide(1), 13);
+            UIKit.Place((RectTransform)uiSideClient[1].Button.transform, new Vector2(0f, 1f),
+                new Vector2(642f, -160f), new Vector2(200f, 34f));
 
-            uiReadyClient = UIKit.MakeButton(uiClient.transform, ModText.T("READY TO START"), "play", UIKit.Good, ToggleLocalReady, 16);
-            UIKit.Place((RectTransform)uiReadyClient.Button.transform, new Vector2(0f, 1f), new Vector2(20f, y - 198f), new Vector2(420f, 38f));
-            uiClientReadyText = UIKit.Label(uiClient.transform, "", 12, UIKit.Muted);
-            UIKit.Place(uiClientReadyText.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 242f), new Vector2(420f, 22f));
+            Text modeLabel = UIKit.Label(client, "ROOM PLAY", 11, UIKit.Muted);
+            UIKit.Place(modeLabel.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -202f),
+                new Vector2(200f, 16f));
+            uiClientModeKill = UIKit.MakeButton(client, "VERSUS", "target", UIKit.Accent,
+                () => SetRoomRules(false), 13);
+            UIKit.Place((RectTransform)uiClientModeKill.Button.transform, new Vector2(0f, 1f),
+                new Vector2(430f, -220f), new Vector2(200f, 34f));
+            uiClientModeCoop = UIKit.MakeButton(client, "CO-OP", "flag", UIKit.Good,
+                () => SetRoomRules(true), 13);
+            UIKit.Place((RectTransform)uiClientModeCoop.Button.transform, new Vector2(0f, 1f),
+                new Vector2(642f, -220f), new Vector2(200f, 34f));
 
-            uiClientBattle = UIKit.Label(uiClient.transform, "", 13, UIKit.Text, TextAnchor.UpperLeft);
+            uiReadyClient = UIKit.MakeButton(client, "READY TO START", "play", UIKit.Good,
+                ToggleLocalReady, 14);
+            UIKit.Place((RectTransform)uiReadyClient.Button.transform, new Vector2(0f, 1f),
+                new Vector2(430f, -266f), new Vector2(412f, 36f));
+            uiClientReadyText = UIKit.Label(client, "", 11, UIKit.Muted);
+            UIKit.Place(uiClientReadyText.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -304f),
+                new Vector2(412f, 20f));
+
+            uiClientBattle = UIKit.Label(client, "", 12, UIKit.Text, TextAnchor.UpperLeft);
             uiClientBattle.horizontalOverflow = HorizontalWrapMode.Wrap;
-            UIKit.Place(uiClientBattle.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 270f), new Vector2(420f, 36f));
-            uiPossess = UIKit.MakeButton(uiClient.transform, ModText.T("POSSESS (F5)"), "target", UIKit.Good, PossessNextForLocalPlayer, 16);
-            UIKit.Place((RectTransform)uiPossess.Button.transform, new Vector2(0f, 1f), new Vector2(20f, y - 314f), new Vector2(200f, 38f));
-            uiRelease = UIKit.MakeButton(uiClient.transform, ModText.T("RELEASE (F6)"), "back", UIKit.Accent, () => ReleaseLocalPossession(true), 16);
-            UIKit.Place((RectTransform)uiRelease.Button.transform, new Vector2(0f, 1f), new Vector2(240f, y - 314f), new Vector2(200f, 38f));
-            uiClientControlling = UIKit.Label(uiClient.transform, "", 13, UIKit.Muted);
-            UIKit.Place(uiClientControlling.rectTransform, new Vector2(0f, 1f), new Vector2(20f, y - 360f), new Vector2(420f, 24f));
+            UIKit.Place(uiClientBattle.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -330f),
+                new Vector2(412f, 34f));
 
-            uiClientDisconnect = UIKit.MakeButton(uiClient.transform, ModText.T("DISCONNECT"), "back", UIKit.Bad, () => CloseSession("Disconnected"), 15);
-            UIKit.Place((RectTransform)uiClientDisconnect.Button.transform, new Vector2(0f, 1f), new Vector2(20f, y - 398f), new Vector2(420f, 36f));
+            uiPossess = UIKit.MakeButton(client, "POSSESS (F5)", "target", UIKit.Good,
+                PossessNextForLocalPlayer, 13);
+            UIKit.Place((RectTransform)uiPossess.Button.transform, new Vector2(0f, 1f),
+                new Vector2(430f, -368f), new Vector2(200f, 34f));
+            uiRelease = UIKit.MakeButton(client, "RELEASE (F6)", "back", UIKit.Accent,
+                () => ReleaseLocalPossession(true), 13);
+            UIKit.Place((RectTransform)uiRelease.Button.transform, new Vector2(0f, 1f),
+                new Vector2(642f, -368f), new Vector2(200f, 34f));
+
+            uiClientControlling = UIKit.Label(client, "", 11, UIKit.Muted, TextAnchor.MiddleLeft);
+            UIKit.Place(uiClientControlling.rectTransform, new Vector2(0f, 1f),
+                new Vector2(430f, -406f), new Vector2(412f, 20f));
         }
 
-        private void BuildLobbyPanel()
+        private void BuildChatTab()
         {
-            Image panel = UIKit.Box(uiCanvas.transform, "DWMP Lobby", new Color(0.045f, 0.052f, 0.06f, 0.97f));
-            panel.raycastTarget = true;
-            uiLobbyPanel = panel.rectTransform;
-            UIKit.Place(uiLobbyPanel, new Vector2(1f, 1f), new Vector2(-492f, -16f), new Vector2(380f, 520f));
+            RectTransform root = TabRoot("Chat");
+            uiTabChat = root.gameObject;
+            Text title = UIKit.Label(root, "ROOM CHAT", 15, UIKit.Accent,
+                TextAnchor.MiddleLeft, true);
+            UIKit.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -100f),
+                new Vector2(400f, 22f));
 
-            Text title = UIKit.Label(uiLobbyPanel, ModText.T("PLAYERS & CHAT"), 18, UIKit.Accent, TextAnchor.MiddleLeft, true);
-            UIKit.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(16f, -12f), new Vector2(348f, 26f));
-
-            uiPlayersLabel = UIKit.Label(uiLobbyPanel, "", 12, UIKit.Text, TextAnchor.UpperLeft);
-            uiPlayersLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
-            uiPlayersLabel.verticalOverflow = VerticalWrapMode.Truncate;
-            UIKit.Place(uiPlayersLabel.rectTransform, new Vector2(0f, 1f), new Vector2(16f, -46f), new Vector2(348f, 150f));
-
-            uiChatLog = UIKit.Label(uiLobbyPanel, "", 12, UIKit.Muted, TextAnchor.UpperLeft);
+            uiChatLog = UIKit.Label(root, "", 12, UIKit.Muted, TextAnchor.UpperLeft);
             uiChatLog.horizontalOverflow = HorizontalWrapMode.Wrap;
             uiChatLog.verticalOverflow = VerticalWrapMode.Truncate;
-            UIKit.Place(uiChatLog.rectTransform, new Vector2(0f, 1f), new Vector2(16f, -204f), new Vector2(348f, 238f));
+            UIKit.Place(uiChatLog.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -126f),
+                new Vector2(844f, 300f));
 
-            uiChatInput = UIKit.MakeInput(uiLobbyPanel, "", ModText.T("Message..."), v => ChatDraft = v, 13, 240);
-            UIKit.Place((RectTransform)uiChatInput.transform, new Vector2(0f, 1f), new Vector2(16f, -456f), new Vector2(270f, 32f));
+            uiChatInput = UIKit.MakeInput(root, "", "Message...", v => ChatDraft = v, 13, 240);
+            UIKit.Place((RectTransform)uiChatInput.transform, new Vector2(0f, 1f),
+                new Vector2(18f, -442f), new Vector2(724f, 36f));
             uiChatInput.onEndEdit.AddListener(v =>
             {
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
@@ -301,11 +486,120 @@ namespace DummyWar.Multiplayer
                 }
             });
 
-            UIKit.ButtonParts send = UIKit.MakeButton(uiLobbyPanel, ModText.T("SEND"), "target", UIKit.Accent, SendChatFromUi, 13);
-            uiChatSend = send.Button;
-            UIKit.Place((RectTransform)uiChatSend.transform, new Vector2(0f, 1f), new Vector2(294f, -456f), new Vector2(70f, 32f));
+            uiChatSend = UIKit.MakeButton(root, "SEND", "target", UIKit.Accent,
+                SendChatFromUi, 13);
+            UIKit.Place((RectTransform)uiChatSend.Button.transform, new Vector2(0f, 1f),
+                new Vector2(750f, -442f), new Vector2(112f, 36f));
+        }
 
-            uiLobbyPanel.gameObject.SetActive(false);
+        private void BuildSettingsTab()
+        {
+            RectTransform root = TabRoot("Settings");
+            uiTabSettings = root.gameObject;
+            Text title = UIKit.Label(root, "SETTINGS", 15, UIKit.Accent,
+                TextAnchor.MiddleLeft, true);
+            UIKit.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -100f),
+                new Vector2(400f, 22f));
+
+            Text nameLabel = UIKit.Label(root, "PLAYER NAME", 11, UIKit.Muted);
+            UIKit.Place(nameLabel.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -136f),
+                new Vector2(200f, 16f));
+            uiName = UIKit.MakeInput(root, PlayerName, "Player name",
+                v => { PlayerName = v; Plugin.SaveConfig(); }, 14, 32);
+            UIKit.Place((RectTransform)uiName.transform, new Vector2(0f, 1f),
+                new Vector2(18f, -154f), new Vector2(380f, 34f));
+
+            Text transportLabel = UIKit.Label(root, "CONNECTION", 11, UIKit.Muted);
+            UIKit.Place(transportLabel.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -204f),
+                new Vector2(200f, 16f));
+            uiTransport = UIKit.MakeButton(root, "STEAM P2P (SPACEWAR 480)", "info",
+                UIKit.PanelLight, ToggleTransport, 13);
+            UIKit.Place((RectTransform)uiTransport.Button.transform, new Vector2(0f, 1f),
+                new Vector2(18f, -222f), new Vector2(380f, 34f));
+
+            Text idLabel = UIKit.Label(root, "YOUR STEAMID64", 11, UIKit.Muted);
+            UIKit.Place(idLabel.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -272f),
+                new Vector2(200f, 16f));
+            uiSteamIdText = UIKit.Label(root, "", 13, UIKit.Text, TextAnchor.MiddleLeft);
+            UIKit.Place(uiSteamIdText.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -290f),
+                new Vector2(260f, 24f));
+            uiCopySettings = UIKit.MakeButton(root, "COPY ID", "info", UIKit.Accent, CopySteamId, 12);
+            UIKit.Place((RectTransform)uiCopySettings.Button.transform, new Vector2(0f, 1f),
+                new Vector2(286f, -290f), new Vector2(112f, 30f));
+
+            Text help = UIKit.Label(root,
+                "Steam: launch Steam and Spacewar (app 480), keep the mod's steam_appid.txt next to the game, then use Online to create or join a room. LAN: switch Connection to LAN (TCP), the host shares its IP, the client enters it in Direct Connect. Hotkeys: F7 panel, F5 possess, F6 release.",
+                12, UIKit.Muted, TextAnchor.UpperLeft);
+            help.horizontalOverflow = HorizontalWrapMode.Wrap;
+            help.verticalOverflow = VerticalWrapMode.Truncate;
+            UIKit.Place(help.rectTransform, new Vector2(0f, 1f), new Vector2(436f, -136f),
+                new Vector2(426f, 230f));
+
+            uiSettingsStatus = UIKit.Label(root, "", 12, UIKit.Muted, TextAnchor.UpperLeft);
+            uiSettingsStatus.horizontalOverflow = HorizontalWrapMode.Wrap;
+            UIKit.Place(uiSettingsStatus.rectTransform, new Vector2(0f, 1f),
+                new Vector2(436f, -382f), new Vector2(426f, 80f));
+        }
+
+        private void SetTab(int index)
+        {
+            uiTabIndex = Mathf.Clamp(index, 0, 3);
+            if (uiTabOnline != null) uiTabOnline.SetActive(uiTabIndex == 0);
+            if (uiTabLobby != null) uiTabLobby.SetActive(uiTabIndex == 1);
+            if (uiTabChat != null) uiTabChat.SetActive(uiTabIndex == 2);
+            if (uiTabSettings != null) uiTabSettings.SetActive(uiTabIndex == 3);
+            for (int i = 0; i < uiTabs.Length; i++)
+            {
+                if (uiTabs[i] == null) continue;
+                uiTabs[i].Back.color = i == uiTabIndex ? UIKit.Accent : UIKit.PanelLight;
+            }
+            RefreshUi();
+        }
+
+        private void RefreshServers()
+        {
+            if (!UseSteam)
+            {
+                SetStatus("Switch Connection to Steam in Settings to browse public servers.");
+                return;
+            }
+            if (Role != NetRole.None)
+            {
+                SetStatus("Leave the current room before browsing other servers.");
+                return;
+            }
+            if (!SteamLobby.Init())
+            {
+                SetStatus(SteamLobby.Status);
+                return;
+            }
+            if (!SteamLobby.RequestList())
+            {
+                SetStatus(SteamLobby.Status);
+            }
+        }
+
+        private void JoinLobbyIndex(int index)
+        {
+            if (Role != NetRole.None)
+            {
+                SetStatus("Leave the current room first.");
+                return;
+            }
+            if (index < 0 || index >= SteamLobby.Lobbies.Count)
+            {
+                return;
+            }
+            LobbyInfo info = SteamLobby.Lobbies[index];
+            if (info.Full)
+            {
+                SetStatus("That server is full.");
+                return;
+            }
+            if (!SteamLobby.Join(info.Id))
+            {
+                SetStatus(SteamLobby.Status);
+            }
         }
 
         private void SendChatFromUi()
@@ -344,31 +638,46 @@ namespace DummyWar.Multiplayer
                 }
                 if (Clients.Count == 0)
                 {
-                    sb.Append(ModText.T("Waiting for players..."));
+                    sb.Append("Waiting for players...");
                 }
             }
             else if (IsClient)
             {
                 if (ClientPlayers.Count == 0)
                 {
-                    sb.Append(ModText.T("Waiting for players..."));
+                    sb.Append("Waiting for players...");
+                }
+                int localIndex = -1;
+                for (int i = 0; i < ClientPlayers.Count; i++)
+                {
+                    if (ClientPlayers[i].Id == LocalSessionId)
+                    {
+                        localIndex = i;
+                        break;
+                    }
+                }
+                if (localIndex < 0)
+                {
+                    for (int i = 0; i < ClientPlayers.Count; i++)
+                    {
+                        if (!ClientPlayers[i].IsHost)
+                        {
+                            localIndex = i;
+                            break;
+                        }
+                    }
                 }
                 for (int i = 0; i < ClientPlayers.Count; i++)
                 {
                     PlayerInfo p = ClientPlayers[i];
                     sb.Append(p.Name);
-                    if (p.Id == LocalSessionId) sb.Append(ModText.T(" (you)"));
+                    if (i == localIndex) sb.Append(" (you)");
                     sb.Append(" — ").Append(SideName(p.Side));
                     if (p.Ready) sb.Append(" ✓");
                     sb.AppendLine();
                 }
             }
             return sb.ToString();
-        }
-
-        private void BuildFooter()
-        {            Text footer = UIKit.Label(uiPanel, ModText.T("F7 close · F5 possess · F6 release · Esc menu"), 11, new Color(1f, 1f, 1f, 0.35f), TextAnchor.MiddleLeft);
-            UIKit.Place(footer.rectTransform, new Vector2(0f, 0f), new Vector2(20f, 12f), new Vector2(420f, 18f));
         }
 
         private void RefreshUi()
@@ -384,8 +693,6 @@ namespace DummyWar.Multiplayer
             }
             if (uiPanel != null)
             {
-                float top = (Editor != null && IsBattleMap(CurrentScene)) ? -80f : -16f;
-                uiPanel.anchoredPosition = new Vector2(-16f, top);
                 uiPanel.gameObject.SetActive(open);
             }
             if (!open)
@@ -396,119 +703,354 @@ namespace DummyWar.Multiplayer
             {
                 uiStatus.text = Status;
             }
+
+            int role = IsHost ? 1 : (IsClient ? 2 : 0);
+            if (role != uiLastRole)
+            {
+                uiLastRole = role;
+                if (role != 0 && uiTabIndex == 0)
+                {
+                    SetTab(1);
+                }
+                else if (role == 0 && uiTabIndex == 1)
+                {
+                    SetTab(0);
+                }
+            }
+
             bool offline = Role == NetRole.None;
             bool host = IsHost;
             bool client = IsClient;
-            uiOffline.SetActive(offline);
-            uiHost.SetActive(host);
-            uiClient.SetActive(client);
-
             bool inRoom = host || client;
-            if (uiLobbyPanel != null)
+
+            RefreshOnlineTab(offline);
+            RefreshLobbyTab(host, client, inRoom);
+            RefreshChatTab(inRoom);
+            RefreshSettingsTab();
+        }
+
+        private void RefreshOnlineTab(bool offline)
+        {
+            if (uiOnlineAccount != null)
             {
-                uiLobbyPanel.gameObject.SetActive(open && inRoom);
-                if (open && inRoom)
+                string name = string.IsNullOrEmpty(PlayerName) ? "Player" : PlayerName;
+                uiOnlineAccount.text = name + (SteamTransport.LocalSteamId != 0
+                    ? "\n" + SteamTransport.LocalSteamId : "");
+            }
+            if (uiOnlineCount != null)
+            {
+                if (!UseSteam)
                 {
-                    if (uiPlayersLabel != null) uiPlayersLabel.text = BuildPlayerListText();
-                    if (uiChatLog != null) uiChatLog.text = string.Join("\n", ChatLog);
-                    if (uiChatInput != null && !uiChatInput.isFocused && uiChatInput.text != ChatDraft)
-                    {
-                        uiChatInput.SetTextWithoutNotify(ChatDraft ?? "");
-                    }
+                    uiOnlineCount.text = "Steam is off";
                 }
+                else if (SteamLobby.InLobby)
+                {
+                    uiOnlineCount.text = "In lobby";
+                }
+                else if (SteamLobby.Searching)
+                {
+                    uiOnlineCount.text = "Searching...";
+                }
+                else
+                {
+                    uiOnlineCount.text = SteamLobby.Lobbies.Count + " server(s) online";
+                }
+            }
+            if (uiOnlineSteamStatus != null)
+            {
+                string text = SteamLobby.Status;
+                if (!UseSteam)
+                {
+                    text = "Connection type: LAN. Switch to Steam in Settings.";
+                }
+                if (!string.IsNullOrEmpty(SteamLobby.GetLobbyMembersText()))
+                {
+                    text += "\nLobby: " + SteamLobby.GetLobbyMembersText();
+                }
+                uiOnlineSteamStatus.text = text;
+            }
+            if (uiServerEmpty != null)
+            {
+                bool showEmpty = !UseSteam || SteamLobby.InLobby
+                    || SteamLobby.Lobbies.Count == 0;
+                uiServerEmpty.gameObject.SetActive(showEmpty);
+                if (!UseSteam)
+                {
+                    uiServerEmpty.text = "Switch Connection to Steam in Settings\nto browse public servers.";
+                }
+                else if (SteamLobby.InLobby)
+                {
+                    uiServerEmpty.text = "You are in a room.\nLeave it to browse other servers.";
+                }
+                else if (SteamLobby.Searching)
+                {
+                    uiServerEmpty.text = "Searching for public servers...";
+                }
+                else
+                {
+                    uiServerEmpty.text = "No public rooms yet.\nCreate one or press Refresh.";
+                }
+            }
+            for (int i = 0; i < uiServerButtons.Length; i++)
+            {
+                bool present = UseSteam && i < SteamLobby.Lobbies.Count;
+                if (uiServerButtons[i] != null)
+                {
+                    uiServerButtons[i].Button.gameObject.SetActive(present);
+                }
+                if (!present)
+                {
+                    continue;
+                }
+                LobbyInfo info = SteamLobby.Lobbies[i];
+                string map = string.IsNullOrEmpty(info.Map) ? "?" : MapName(info.Map);
+                string mode = string.IsNullOrEmpty(info.Mode) ? "" : " · " + info.Mode;
+                string password = info.Password ? " · password" : "";
+                string players = info.Players + "/" + (info.Max > 0 ? info.Max : 6);
+                uiServerLabels[i].text = info.Name + "   ·   " + map + "   ·   " + players
+                    + mode + password;
+                uiServerButtons[i].Button.interactable = offline && !info.Full;
+                uiServerButtons[i].Back.color = info.Full
+                    ? new Color(0.11f, 0.125f, 0.14f, 0.92f)
+                    : UIKit.PanelLight;
+            }
+            if (uiRefreshServers != null)
+            {
+                uiRefreshServers.Button.interactable = offline && UseSteam
+                    && !SteamLobby.InLobby && !SteamLobby.Searching;
+            }
+            if (uiCreate != null)
+            {
+                uiCreate.interactable = offline && !SteamLobby.Creating && !SteamLobby.InLobby;
+            }
+            if (uiJoin != null)
+            {
+                uiJoin.interactable = offline;
+            }
+            if (uiRoomName != null && !uiRoomName.isFocused && uiRoomName.text != RoomName)
+            {
+                uiRoomName.SetTextWithoutNotify(RoomName ?? "");
+            }
+            if (uiJoinAddress != null && !uiJoinAddress.isFocused && uiJoinAddress.text != JoinAddress)
+            {
+                uiJoinAddress.SetTextWithoutNotify(JoinAddress ?? "");
+            }
+            if (uiJoinLabel != null)
+            {
+                uiJoinLabel.text = UseSteam
+                    ? "DIRECT CONNECT · STEAMID64" : "DIRECT CONNECT · HOST IP";
+            }
+        }
+
+        private void RefreshLobbyTab(bool host, bool client, bool inRoom)
+        {
+            if (uiHostRoot != null) uiHostRoot.SetActive(host);
+            if (uiClientRoot != null) uiClientRoot.SetActive(client);
+            if (uiLobbyIdle != null) uiLobbyIdle.gameObject.SetActive(!inRoom);
+            if (uiLobbyDisconnect != null) uiLobbyDisconnect.Button.gameObject.SetActive(inRoom);
+            if (uiLobbyPlayers != null) uiLobbyPlayers.text = BuildPlayerListText();
+            if (uiLobbyMembers != null)
+            {
+                string members = SteamLobby.GetLobbyMembersText();
+                uiLobbyMembers.text = string.IsNullOrEmpty(members) ? "Not in a Steam lobby" : members;
+            }
+            if (uiLobbyRole != null)
+            {
+                if (host)
+                {
+                    uiLobbyRole.text = "HOST · " + (string.IsNullOrEmpty(RoomName) ? "room" : RoomName);
+                }
+                else if (client)
+                {
+                    uiLobbyRole.text = "CLIENT · " + (Connected ? RemoteName : "connecting...");
+                }
+                else
+                {
+                    uiLobbyRole.text = "Not in a room";
+                }
+            }
+            if (uiLobbyAddress != null)
+            {
+                if (host)
+                {
+                    uiLobbyAddress.text = UseSteam
+                        ? "SteamID64 " + SteamTransport.LocalSteamId
+                        : string.Join(" / ", LocalAddresses()) + ":" + Plugin.Port;
+                }
+                else if (client)
+                {
+                    uiLobbyAddress.text = UseSteam
+                        ? "Steam P2P host: " + RemoteName
+                        : "LAN host: " + RemoteName;
+                }
+                else
+                {
+                    uiLobbyAddress.text = "Public Steam rooms are listed in Online.";
+                }
+            }
+            if (uiCopySteam != null)
+            {
+                uiCopySteam.Button.gameObject.SetActive(host && UseSteam);
+                uiCopySteam.Button.interactable = SteamTransport.LocalSteamId != 0;
             }
 
-            if (offline)
-            {
-                uiCreate.gameObject.SetActive(true);
-                uiJoin.gameObject.SetActive(true);
-                if (uiCreateParts != null)
-                {
-                    uiCreateParts.Label.text = UseSteam ? ModText.T("CREATE STEAM ROOM (HOST)") : ModText.T("CREATE ROOM (HOST)");
-                }
-                if (uiJoinLabel != null)
-                {
-                    uiJoinLabel.text = UseSteam ? ModText.T("Host SteamID64") : ModText.T("Host LAN address");
-                }
-                if (uiJoinAddress != null && uiJoinAddress.placeholder is Text placeholder)
-                {
-                    placeholder.text = UseSteam ? "7656119..." : "192.168.1.50";
-                }
-                if (uiTransport != null)
-                {
-                    uiTransport.Label.text = UseSteam ? ModText.T("STEAM P2P (SPACEWAR 480)") : ModText.T("LAN (TCP)");
-                    uiTransport.Back.color = UseSteam ? new Color(0.22f, 0.42f, 0.24f, 0.95f) : UIKit.PanelLight;
-                }
-                if (uiName.text != PlayerName)
-                {
-                    uiName.SetTextWithoutNotify(PlayerName ?? "");
-                }
-                if (uiJoinAddress.text != JoinAddress)
-                {
-                    uiJoinAddress.SetTextWithoutNotify(JoinAddress ?? "");
-                }
-            }
-            else if (host)
+            if (host)
             {
                 bool inEditor = Editor != null && IsBattleMap(CurrentScene);
-                uiHostAddress.text = UseSteam
-                    ? ModText.T("SteamID64: ") + SteamTransport.LocalSteamId + ModText.T(" (share with your friend)")
-                    : ModText.T("Your address: ") + string.Join(ModText.T(" / "), LocalAddresses()) + ":" + Plugin.Port;
-                if (uiCopySteam != null)
+                if (uiMapValue != null) uiMapValue.text = MapName(SelectedMap);
+                if (uiMapPrev != null) uiMapPrev.Button.gameObject.SetActive(!inEditor);
+                if (uiMapNext != null) uiMapNext.Button.gameObject.SetActive(!inEditor);
+                if (uiLoadBattle != null) uiLoadBattle.Button.gameObject.SetActive(!inEditor);
+                bool modes = !battleActive;
+                if (uiModeKill != null) uiModeKill.Button.gameObject.SetActive(modes);
+                if (uiModeCoop != null) uiModeCoop.Button.gameObject.SetActive(modes);
+                if (uiModeKill != null)
                 {
-                    uiCopySteam.Button.gameObject.SetActive(UseSteam);
-                    uiCopySteam.Button.interactable = UseSteam && SteamTransport.LocalSteamId != 0;
+                    uiModeKill.Back.color = !Cooperative
+                        ? new Color(0.22f, 0.42f, 0.24f, 0.95f) : UIKit.PanelLight;
                 }
-                uiHostRemote.text = (1 + Clients.Count) + " / " + (MaxClients + 1) + ModText.T(" players");
-                uiHostRemote.color = Clients.Count > 0 ? UIKit.Good : UIKit.Accent;
+                if (uiModeCoop != null)
+                {
+                    uiModeCoop.Back.color = Cooperative
+                        ? new Color(0.22f, 0.42f, 0.24f, 0.95f) : UIKit.PanelLight;
+                }
                 UpdateSideButton(uiSideHost[0], 0);
                 UpdateSideButton(uiSideHost[1], 1);
-                uiMapValue.text = MapName(SelectedMap);
-                uiMapPrev.Button.gameObject.SetActive(!inEditor);
-                uiMapNext.Button.gameObject.SetActive(!inEditor);
-                uiLoadBattle.Button.gameObject.SetActive(!inEditor);
-                bool modes = !battleActive;
-                uiModeKill.Button.gameObject.SetActive(modes);
-                uiModeCapture.Button.gameObject.SetActive(modes);
-                uiModeKill.Back.color = !Cooperative ? new Color(0.22f, 0.42f, 0.24f, 0.95f) : UIKit.PanelLight;
-                uiModeCapture.Back.color = Cooperative ? new Color(0.22f, 0.42f, 0.24f, 0.95f) : UIKit.PanelLight;
-                uiStartFight.Button.gameObject.SetActive(inEditor && !battleActive);
-                uiStartFight.Button.interactable = !battleActive;
-                uiStartFight.Label.text = HostReady ? ModText.T("READY ✓ (WAITING)") : ModText.T("READY TO START");
-                uiReadyHostText.text = ReadyText();
-                uiReadyHostText.gameObject.SetActive(inEditor && !battleActive);
-                uiBackSetup.Button.gameObject.SetActive(inEditor && battleActive);
-                uiResend.Button.gameObject.SetActive(inEditor);
-                uiHostDisconnect.Button.gameObject.SetActive(true);
+                if (uiStartFight != null)
+                {
+                    uiStartFight.Button.gameObject.SetActive(inEditor && !battleActive);
+                    uiStartFight.Button.interactable = !battleActive;
+                    uiStartFight.Label.text = HostReady ? "READY ✓ (WAITING)" : "READY TO START";
+                }
+                if (uiReadyHostText != null)
+                {
+                    uiReadyHostText.text = ReadyText();
+                    uiReadyHostText.gameObject.SetActive(inEditor && !battleActive);
+                }
+                if (uiBackSetup != null)
+                {
+                    uiBackSetup.Button.gameObject.SetActive(inEditor && battleActive);
+                }
+                if (uiResend != null)
+                {
+                    uiResend.Button.gameObject.SetActive(inEditor);
+                }
             }
-            else if (client)
+
+            if (client)
             {
-                uiClientHost.text = ModText.T("Host: ") + (Connected ? RemoteName : ModText.T("connecting..."))
-                    + " · " + ClientPlayers.Count + ModText.T(" players");
+                if (uiClientHost != null)
+                {
+                    uiClientHost.text = "Host: "
+                        + (Connected ? RemoteName : "connecting...")
+                        + " · " + ClientPlayers.Count + " players";
+                }
                 UpdateSideButton(uiSideClient[0], 0);
                 UpdateSideButton(uiSideClient[1], 1);
-                uiClientMode.text = ModText.T("Room play");
-                uiClientModeKill.Button.gameObject.SetActive(!battleActive);
-                uiClientModeCapture.Button.gameObject.SetActive(!battleActive);
-                uiClientModeKill.Back.color = !Cooperative ? new Color(0.22f, 0.42f, 0.24f, 0.95f) : UIKit.PanelLight;
-                uiClientModeCapture.Back.color = Cooperative ? new Color(0.22f, 0.42f, 0.24f, 0.95f) : UIKit.PanelLight;
-                uiClientModeKill.Button.interactable = false;
-                uiClientModeCapture.Button.interactable = false;
+                if (uiClientModeKill != null)
+                {
+                    uiClientModeKill.Button.gameObject.SetActive(!battleActive);
+                    uiClientModeKill.Button.interactable = false;
+                    uiClientModeKill.Back.color = !Cooperative
+                        ? new Color(0.22f, 0.42f, 0.24f, 0.95f) : UIKit.PanelLight;
+                }
+                if (uiClientModeCoop != null)
+                {
+                    uiClientModeCoop.Button.gameObject.SetActive(!battleActive);
+                    uiClientModeCoop.Button.interactable = false;
+                    uiClientModeCoop.Back.color = Cooperative
+                        ? new Color(0.22f, 0.42f, 0.24f, 0.95f) : UIKit.PanelLight;
+                }
                 bool inEditor = Editor != null && !battleActive;
-                uiReadyClient.Button.gameObject.SetActive(inEditor);
-                uiReadyClient.Button.interactable = inEditor;
-                uiReadyClient.Label.text = ClientReady ? ModText.T("READY ✓ (WAITING)") : ModText.T("READY TO START");
-                uiClientReadyText.text = ReadyText();
-                uiClientMode.gameObject.SetActive(!battleActive);
-                uiClientReadyText.gameObject.SetActive(!battleActive);
-                uiClientBattle.text = battleActive
-                    ? (replicasReady ? ModText.T("Battle synchronized.") : ModText.T("Synchronizing the battle..."))
-                    : (Editor != null ? ModText.T("Waiting for the host. The editor is synchronized.") : ModText.T("Waiting for the host..."));
-                uiClientBattle.color = battleActive && !replicasReady ? UIKit.Accent : UIKit.Muted;
-                uiPossess.Button.gameObject.SetActive(battleActive);
-                uiRelease.Button.gameObject.SetActive(battleActive);
-                uiPossess.Button.interactable = replicasReady;
-                uiClientControlling.text = Director != null && Director.Possessed != null ? ModText.T("Controlling: ") + Director.Possessed.name : ModText.T("Spectating");
+                if (uiReadyClient != null)
+                {
+                    uiReadyClient.Button.gameObject.SetActive(inEditor);
+                    uiReadyClient.Button.interactable = inEditor;
+                    uiReadyClient.Label.text = ClientReady
+                        ? "READY ✓ (WAITING)" : "READY TO START";
+                }
+                if (uiClientReadyText != null)
+                {
+                    uiClientReadyText.text = ReadyText();
+                    uiClientReadyText.gameObject.SetActive(!battleActive);
+                }
+                if (uiClientBattle != null)
+                {
+                    uiClientBattle.text = battleActive
+                        ? (replicasReady ? "Battle synchronized."
+                            : "Synchronizing the battle...")
+                        : (Editor != null ? "Waiting for the host. The editor is synchronized."
+                            : "Waiting for the host...");
+                    uiClientBattle.color = battleActive && !replicasReady ? UIKit.Accent : UIKit.Muted;
+                }
+                if (uiPossess != null)
+                {
+                    uiPossess.Button.gameObject.SetActive(battleActive);
+                    uiPossess.Button.interactable = replicasReady;
+                }
+                if (uiRelease != null)
+                {
+                    uiRelease.Button.gameObject.SetActive(battleActive);
+                }
+                if (uiClientControlling != null)
+                {
+                    uiClientControlling.text = Director != null && Director.Possessed != null
+                        ? "Controlling: " + Director.Possessed.name : "Spectating";
+                }
+            }
+        }
+
+        private void RefreshChatTab(bool inRoom)
+        {
+            if (uiChatLog != null)
+            {
+                if (!inRoom)
+                {
+                    uiChatLog.text = "Join a room to chat.";
+                }
+                else
+                {
+                    uiChatLog.text = string.Join("\n", ChatLog);
+                }
+            }
+            if (uiChatInput != null && !uiChatInput.isFocused && uiChatInput.text != ChatDraft)
+            {
+                uiChatInput.SetTextWithoutNotify(ChatDraft ?? "");
+            }
+            if (uiChatSend != null)
+            {
+                uiChatSend.Button.interactable = inRoom;
+            }
+        }
+
+        private void RefreshSettingsTab()
+        {
+            if (uiName != null && !uiName.isFocused && uiName.text != PlayerName)
+            {
+                uiName.SetTextWithoutNotify(PlayerName ?? "");
+            }
+            if (uiTransport != null)
+            {
+                uiTransport.Label.text = UseSteam
+                    ? "STEAM P2P (SPACEWAR 480)" : "LAN (TCP)";
+                uiTransport.Back.color = UseSteam
+                    ? new Color(0.22f, 0.42f, 0.24f, 0.95f) : UIKit.PanelLight;
+                uiTransport.Button.interactable = Role == NetRole.None;
+            }
+            if (uiSteamIdText != null)
+            {
+                uiSteamIdText.text = SteamTransport.LocalSteamId != 0
+                    ? SteamTransport.LocalSteamId.ToString() : "Steam is not connected";
+            }
+            if (uiCopySettings != null)
+            {
+                uiCopySettings.Button.interactable = SteamTransport.LocalSteamId != 0;
+            }
+            if (uiSettingsStatus != null)
+            {
+                uiSettingsStatus.text = UseSteam
+                    ? "Steam: " + SteamLobby.Status
+                    : "LAN mode: direct TCP connection on port " + Plugin.Port + ".";
             }
         }
 
@@ -545,7 +1087,8 @@ namespace DummyWar.Multiplayer
                 ready = (HostReady ? 1 : 0) + (ClientReady ? 1 : 0);
                 need = 1 + (Connected ? 1 : 0);
             }
-            return ModText.T("READY: ") + ready + ModText.T(" / ") + need + (me ? ModText.T("   · you are ready") : "");
+            return "READY: " + ready + " / " + need
+                + (me ? "   · you are ready" : "");
         }
 
         private void UpdateSideButton(UIKit.ButtonParts button, int side)
@@ -554,9 +1097,12 @@ namespace DummyWar.Multiplayer
             {
                 return;
             }
-            bool active = Cooperative && battleActive && Director != null && Director.Possessed ? Director.Possessed.Team == side : LocalSide == side;
-            button.Label.text = (side == 0 ? ModText.T("Alpha") : ModText.T("Bravo")) + (active ? ModText.T("  ✓") : "");
-            button.Back.color = active ? new Color(0.22f, 0.42f, 0.24f, 0.95f) : new Color(0.11f, 0.125f, 0.14f, 0.92f);
+            bool active = Cooperative && battleActive && Director != null && Director.Possessed
+                ? Director.Possessed.Team == side : LocalSide == side;
+            button.Label.text = (side == 0 ? "ALPHA" : "BRAVO") + (active ? "  ✓" : "");
+            button.Back.color = active
+                ? new Color(0.22f, 0.42f, 0.24f, 0.95f)
+                : new Color(0.11f, 0.125f, 0.14f, 0.92f);
             button.Button.interactable = !(battleActive && !Cooperative);
         }
 
@@ -582,7 +1128,8 @@ namespace DummyWar.Multiplayer
         }
 
         private void CycleMap(int delta)
-        {            int count = SceneFlow.Maps.Length;
+        {
+            int count = SceneFlow.Maps.Length;
             if (count <= 0)
             {
                 return;
@@ -598,6 +1145,7 @@ namespace DummyWar.Multiplayer
             }
             index = (index + delta + count) % count;
             SelectedMap = SceneFlow.Maps[index].Scene;
+            SteamLobby.UpdateHostData();
         }
 
         private void UpdateUi()

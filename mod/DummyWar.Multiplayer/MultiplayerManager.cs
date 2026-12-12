@@ -57,6 +57,8 @@ namespace DummyWar.Multiplayer
         private int EditorLocalSide => Cooperative ? (IsHost ? 0 : 1) : LocalSide;
         private int EditorRemoteSide => Cooperative ? 1 - EditorLocalSide : RemoteSide;
         public string PlayerName = "Player";
+        public string RoomName = "";
+        public bool RoomPasswordProtected;
         public string RemoteName = "";
         public string SelectedMap = "CombatZone";
 
@@ -214,6 +216,16 @@ namespace DummyWar.Multiplayer
             ShowHud = Plugin.ShowHud;
             UseSteam = Plugin.UseSteam;
             PanelOpen = false;
+            Status = UseSteam
+                ? "Browse public rooms or create one."
+                : "LAN ready. Create or join a room.";
+            if (UseSteam)
+            {
+                if (!SteamLobby.Init())
+                {
+                    Plugin.Warn("Steam lobby init failed: " + SteamLobby.Status);
+                }
+            }
             JoinAddress = "127.0.0.1";
             SelectedMap = "CombatZone";
             SceneManager.sceneLoaded += OnSceneLoaded;
@@ -286,6 +298,10 @@ namespace DummyWar.Multiplayer
         {
             DrainActions();
             SteamTransport.Pump();
+            if (UseSteam)
+            {
+                SteamLobby.Tick();
+            }
             HandleHotkeys();
             UpdateSceneState();
             PollGameTransitions();
@@ -473,30 +489,35 @@ namespace DummyWar.Multiplayer
             }
             if (UseSteam)
             {
-                if (!SteamTransport.Init())
+                if (!SteamLobby.Init())
                 {
-                    SetStatus("Steam is not running. Start Steam and install Spacewar (480), or switch to LAN.");
+                    SetStatus(string.IsNullOrEmpty(SteamLobby.Status)
+                        ? "Steam is not running. Start Steam and Spacewar (480)."
+                        : SteamLobby.Status);
                     return;
                 }
-                Role = NetRole.Host;
-                Cooperative = testHost && Plugin.TestCoop;
-                KeepNetworkRunningInBackground();
-                LocalSide = 0;
-                RemoteSide = -1;
-                LocalSessionId = 0;
-                NextClientId = 1;
-                Clients.Clear();
+                if (SteamLobby.InLobby || SteamLobby.Creating)
+                {
+                    SetStatus(SteamLobby.InLobby
+                        ? "Already in a Steam lobby. Leave it first."
+                        : "A Steam lobby is already being created.");
+                    return;
+                }
+                if (string.IsNullOrWhiteSpace(RoomName))
+                {
+                    RoomName = (PlayerName == "Player" || string.IsNullOrEmpty(PlayerName)
+                        ? SteamLobby.GetPersonaName()
+                        : PlayerName) + "'s room";
+                }
                 PanelOpen = true;
-                server = null;
-                if (!SteamTransport.StartHost(OnPeerAccepted))
+                if (!SteamLobby.CreatePublicLobby(
+                        RoomName, SelectedMap, Cooperative ? "CO-OP" : "VERSUS",
+                        RoomPasswordProtected, MaxClients + 1))
                 {
-                    Role = NetRole.None;
-                    RestoreBackgroundSetting();
-                    SetStatus("Could not start the Steam host.");
+                    SetStatus(SteamLobby.Status);
                     return;
                 }
-                Plugin.Info("Steam room created. Host SteamID64: " + SteamTransport.LocalSteamId);
-                SetStatus("Steam room open. Your SteamID64: " + SteamTransport.LocalSteamId);
+                SetStatus("Creating public Steam lobby...");
                 return;
             }
             int port = Plugin.Port;
@@ -553,6 +574,106 @@ namespace DummyWar.Multiplayer
             MainThreadActions.Enqueue(() => OnPeerAccepted(accepted));
         }
 
+        internal void OnSteamLobbyCreated(ulong lobbyId)
+        {
+            SteamLobby.Creating = false;
+            if (Role != NetRole.None)
+            {
+                SteamLobby.Leave();
+                return;
+            }
+            if (PlayerName == "Player" || string.IsNullOrEmpty(PlayerName))
+            {
+                PlayerName = SteamLobby.GetPersonaName();
+            }
+            Role = NetRole.Host;
+            Cooperative = testHost && Plugin.TestCoop;
+            KeepNetworkRunningInBackground();
+            LocalSide = 0;
+            RemoteSide = -1;
+            LocalSessionId = 0;
+            NextClientId = 1;
+            Clients.Clear();
+            PanelOpen = true;
+            server = null;
+            if (!SteamTransport.StartHost(OnPeerAccepted))
+            {
+                Role = NetRole.None;
+                RestoreBackgroundSetting();
+                SetStatus("Could not start the Steam host.");
+                SteamLobby.Leave();
+                return;
+            }
+            SteamLobby.PreAcceptLobbyMembers();
+            SteamLobby.UpdateHostData();
+            Plugin.Info("Steam lobby host started. Lobby=" + lobbyId);
+            SetStatus("Steam room open: " + RoomName + ". SteamID64: " + SteamTransport.LocalSteamId);
+        }
+
+        internal void JoinSteamHost(ulong hostId)
+        {
+            if (Role != NetRole.None)
+            {
+                return;
+            }
+            if (PlayerName == "Player" || string.IsNullOrEmpty(PlayerName))
+            {
+                PlayerName = SteamLobby.GetPersonaName();
+            }
+            Role = NetRole.Client;
+            Cooperative = false;
+            KeepNetworkRunningInBackground();
+            LocalSide = 1;
+            RemoteSide = 0;
+            PanelOpen = true;
+            SetStatus("Connecting to Steam lobby host...");
+            SteamPeer connected = SteamTransport.Connect(hostId);
+            if (connected == null)
+            {
+                Role = NetRole.None;
+                RestoreBackgroundSetting();
+                SteamLobby.Status = "Steam P2P connection failed.";
+                SetStatus("Steam connection failed.");
+                SteamLobby.Leave();
+                return;
+            }
+            peer = connected;
+            lastPeerMessageAt = Time.unscaledTime;
+            remoteConnected = true;
+            SendHello();
+            SteamLobby.Status = "Connected via Steam P2P.";
+            SetStatus("Connected to Steam lobby host. Waiting for the host...");
+        }
+
+        internal void OnSteamLobbyMemberLeft(ulong steamId)
+        {
+            if (!IsHost)
+            {
+                return;
+            }
+            string address = "steam:" + steamId;
+            for (int i = Clients.Count - 1; i >= 0; i--)
+            {
+                ClientSession client = Clients[i];
+                if (client.Peer != null && client.Peer.RemoteAddress == address)
+                {
+                    RemoveClient(client, "left the lobby");
+                    break;
+                }
+            }
+            SteamLobby.UpdateHostData();
+        }
+
+        internal void OnSteamLobbyHostLeft()
+        {
+            if (!IsClient && Role != NetRole.Client)
+            {
+                return;
+            }
+            SteamLobby.Leave();
+            CloseSession("The host left the Steam lobby.");
+        }
+
         private void OnPeerAccepted(INetPeer accepted)
         {
             if (Role != NetRole.Host || Clients.Count >= MaxClients || battleActive)
@@ -576,6 +697,7 @@ namespace DummyWar.Multiplayer
             Plugin.Info("Player accepted from " + accepted.RemoteAddress + " as #" + session.Id + " (" + Clients.Count + "/" + MaxClients + ")");
             SetStatus("Player connected, handshake...");
             BroadcastPlayerList();
+            SteamLobby.UpdateHostData();
         }
 
         private int NextSideForNewClient()
@@ -712,6 +834,7 @@ namespace DummyWar.Multiplayer
             SendMode(to);
             SendReadyState(to);
             SendPlayerList(to);
+            Plugin.Info("Sent welcome to " + to.Name + " (session " + to.Id + ")");
             if (Editor != null && IsBattleMap(CurrentScene))
             {
                 SendStartBattle(to);
@@ -736,6 +859,7 @@ namespace DummyWar.Multiplayer
                 loading = true;
                 LoadingScreen.Load(map, true);
             }
+            SteamLobby.UpdateHostData();
         }
 
         private void SendStartBattle(ClientSession to)
@@ -808,6 +932,7 @@ namespace DummyWar.Multiplayer
                 SendYourSide(Clients[i]);
             }
             ResetReadiness(true);
+            SteamLobby.UpdateHostData();
         }
 
         public void SendSide(int side)
@@ -831,6 +956,7 @@ namespace DummyWar.Multiplayer
                     SendYourSide(Clients[i]);
                 }
                 if (!battleActive) ResetReadiness(true);
+                SteamLobby.UpdateHostData();
                 return;
             }
             if (!IsClient) return;
@@ -1002,6 +1128,7 @@ namespace DummyWar.Multiplayer
                 try { session.Peer?.Close(); } catch { }
                 SyncPrimaryClient();
                 BroadcastPlayerList();
+                SteamLobby.UpdateHostData();
                 Plugin.Info("Client removed: " + session.Name + " (" + reason + ")");
                 SetStatus(session.Name + " left. " + reason);
                 Notice(session.Name + " left.");
@@ -1159,6 +1286,11 @@ namespace DummyWar.Multiplayer
                 try
                 {
                     lastPeerMessageAt = Time.unscaledTime;
+                    if (Plugin.Verbose)
+                    {
+                        Plugin.Info("Msg " + message.Type + " from host len "
+                            + (message.Payload != null ? message.Payload.Length : 0));
+                    }
                     HandleMessage(null, message);
                 }
                 catch (Exception ex)
@@ -1774,6 +1906,10 @@ namespace DummyWar.Multiplayer
             if (CapturePoints != null) CapturePoints.Stop();
             ClearBattleMaps();
             RestoreSessionSettings();
+            if (SteamLobby.InLobby || SteamLobby.Creating)
+            {
+                SteamLobby.Leave();
+            }
             if (restoreClientBattle)
             {
                 ReturnClientToSetup(reason);
@@ -1826,6 +1962,10 @@ namespace DummyWar.Multiplayer
             {
                 server.Stop();
                 server = null;
+            }
+            if (SteamLobby.InLobby || SteamLobby.Creating)
+            {
+                SteamLobby.Leave();
             }
             Role = NetRole.None;
             RestoreBackgroundSetting();
@@ -1927,7 +2067,7 @@ namespace DummyWar.Multiplayer
 
         private void UpdateTestDriver()
         {
-            if (!testHost && !testClient)
+            if (!testHost && !testClient && !Plugin.SkipBoot)
             {
                 return;
             }
@@ -1937,6 +2077,10 @@ namespace DummyWar.Multiplayer
                 testBootSkipped = true;
                 Plugin.Info("TEST: skipping boot screens");
                 SceneManager.LoadSceneAsync("MainMenu");
+                return;
+            }
+            if (!testHost && !testClient)
+            {
                 return;
             }
             if (testHost)
@@ -2291,6 +2435,7 @@ namespace DummyWar.Multiplayer
 
         private void OnApplicationQuit()
         {
+            SteamLobby.Leave();
             CloseSession("Application quitting");
             SteamTransport.Shutdown();
         }

@@ -15,6 +15,11 @@ transport (Spacewar appid 480).
 ## Features
 
 - one host + up to **five clients** (six players total);
+- compact tabbed window (`Online / Lobby / Chat / Settings`) instead of a
+  full-screen panel;
+- **public Steam lobby browser**: rooms are listed automatically, no friend
+  request needed;
+- direct SteamID64 join and LAN remain as fallbacks;
 - lobby: player list, sides, readiness, kick, chat;
 - each client controls its own soldier;
 - several clients can build and play on the same side;
@@ -62,19 +67,33 @@ For Steam mode, also copy `steam_api64.dll` and `steam_appid.txt` (480) next to
 it from a local Steam installation or the Steamworks SDK. See
 [`docs/STEAM.md`](docs/STEAM.md).
 
-## Steam P2P test
+## Steam P2P and public rooms
 
-1. Start Steam and sign in. Add the other player as a Steam friend.
-2. In the F7 panel, switch **Connection** to `STEAM P2P (SPACEWAR 480)`.
-3. Host: `CREATE STEAM ROOM`; the panel shows the host’s **SteamID64**.
-4. Client: enter the host SteamID64 and press `JOIN ROOM`.
+1. Start Steam and sign in.
+2. In the F7 window open **Settings** and switch **Connection** to
+   `STEAM P2P (SPACEWAR 480)`.
+3. Host: open **Online**, enter a room name and press `CREATE ROOM`. The room
+   is published as a **public Steam lobby**.
+4. Clients: open **Online**. Public rooms appear in `PUBLIC STEAM SERVERS`
+   within a few seconds; click a room to join. No friend request is required.
 5. Host: `LOAD BATTLE FOR BOTH`; everyone builds their side and presses
    `READY`.
-6. Chat: `PLAYERS & CHAT`, type a message and press Enter.
+6. Chat: open the **Chat** tab, type a message and press Enter.
+
+Fallbacks:
+
+- **Direct connect** on the Online tab with the host's SteamID64, if lobby
+  discovery is unavailable.
+- **LAN (TCP)**: switch Connection to LAN in Settings and exchange the host IP.
+
+Room discovery uses Steam matchmaking (appid 480) and filters rooms by the mod
+protocol, so incompatible builds are not listed. The transport still uses the
+same Steam P2P session; the lobby only tells the client which SteamID to
+connect to.
 
 Steam P2P requires two **different** Steam accounts. A self-test on one account
-can connect two local processes, but large host-to-client packets are routed
-ambiguously by Steam; that is not a valid end-to-end test.
+can connect two local processes for UI checks, but Steam routes some
+host-to-client packets ambiguously; that is not a valid end-to-end test.
 
 > Spacewar appid 480 is Valve’s test application. Use it only for a private
 > test with the free 0.0.5 demo. Do not use it for piracy, public releases or

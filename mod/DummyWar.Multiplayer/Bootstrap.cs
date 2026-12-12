@@ -9,7 +9,7 @@ namespace DummyWar.Multiplayer
 {
     internal static class Plugin
     {
-        public const string PluginVersion = "0.9.1";
+        public const string PluginVersion = "0.9.2";
 
         public static int Port = 47821;
         public static string PlayerName = "Player";
@@ -19,6 +19,7 @@ namespace DummyWar.Multiplayer
         public static bool Verbose;
         public static bool TestHost;
         public static bool TestClient;
+        public static bool SkipBoot;
         public static string TestClientAddress = "127.0.0.1";
         public static int TestFightDelay = 3;
         public static bool TestClientEdit;
@@ -91,6 +92,7 @@ namespace DummyWar.Multiplayer
                 if (values.TryGetValue("Verbose", out v) && bool.TryParse(v, out b)) Verbose = b;
                 if (values.TryGetValue("TestHost", out v) && bool.TryParse(v, out b)) TestHost = b;
                 if (values.TryGetValue("TestClient", out v) && bool.TryParse(v, out b)) TestClient = b;
+                if (values.TryGetValue("SkipBoot", out v) && bool.TryParse(v, out b)) SkipBoot = b;
                 if (values.TryGetValue("TestClientAddress", out v) && !string.IsNullOrEmpty(v)) TestClientAddress = v;
                 if (values.TryGetValue("TestFightDelay", out v) && int.TryParse(v, out n)) TestFightDelay = Mathf.Max(0, n);
                 if (values.TryGetValue("TestClientEdit", out v) && bool.TryParse(v, out b)) TestClientEdit = b;

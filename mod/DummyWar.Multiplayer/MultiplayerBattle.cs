@@ -371,6 +371,7 @@ namespace DummyWar.Multiplayer
             }
             Notice("Win condition: " + (mode == SessionGameMode.CapturePoints ? "capture points" : "kill all"));
             Plugin.Info("Mode set to " + mode);
+            SteamLobby.UpdateHostData();
         }
 
         internal void ApplyModeWin()
