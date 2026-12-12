@@ -124,9 +124,11 @@ mod/DummyWar.Multiplayer/bin/Release/net472/DummyWar.Multiplayer.dll
 
 ## Кредиты
 
-- **DWMP** — iwannabeaskel, upstream-база, без лицензии;
+- **hego (hegoleg)** — оригинальные правки, форк и поддержка;
+- **DWMP** — iwannabeaskel, upstream-база, без отдельной лицензии;
 - **UnityDoorstop** — NeighTools, LGPL-2.1;
 - **Steamworks SDK / steam_api64.dll** — Valve;
 - **DummyWar** — Smiling Snail Studios / GuFugu; файлов игры здесь нет.
 
-Неофициальный мод. Не связан со Smiling Snail Studios.
+Полный список — в `AUTHORS.md`. Неофициальный мод. Не связан со Smiling Snail
+Studios.

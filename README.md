@@ -136,6 +136,7 @@ Third-party components are listed in
 
 ## Credits
 
+- **hego (hegoleg)** — original modifications, fork and maintenance.
 - **DWMP — DummyWar Multiplayer** by
   [iwannabeaskel](https://github.com/IWANNABEASKEL/DummyWar-Multiplayer) —
   the upstream base. No license file; used with attribution.
@@ -144,5 +145,5 @@ Third-party components are listed in
 - **DummyWar** — Smiling Snail Studios / GuFugu. This repository contains no
   game files.
 
-This is an unofficial mod. It is not affiliated with or endorsed by Smiling
-Snail Studios.
+See [`AUTHORS.md`](AUTHORS.md) for the full list. This is an unofficial mod.
+It is not affiliated with or endorsed by Smiling Snail Studios.

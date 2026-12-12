@@ -37,6 +37,7 @@ Copy-Item (Join-Path $root "steam_appid.txt") $stage -Force
 Copy-Item (Join-Path $root "DummyWar_MP.example.ini") (Join-Path $stage "DummyWar_MP.ini") -Force
 Copy-Item (Join-Path $root "README.md") $stage -Force
 Copy-Item (Join-Path $root "README.ru.md") $stage -Force
+Copy-Item (Join-Path $root "AUTHORS.md") $stage -Force
 Copy-Item (Join-Path $root "LICENSE") $stage -Force
 Copy-Item (Join-Path $root "NOTICE.md") $stage -Force
 Copy-Item (Join-Path $root "PERMISSION.md") $stage -Force
