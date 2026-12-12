@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.17 — automatic map load via PlayerList
+
+- The host appends a small `host-in-battle + map` hint to `PlayerList`.
+  `PlayerList` already arrives during the handshake, so the client can
+  auto-load the map even when the larger `StartBattle` message is delayed.
+- The host broadcasts `PlayerList` when its editor becomes ready, so a client
+  that joined while the host was loading the map auto-loads without pressing
+  LOAD MAP.
+- Old clients ignore the extra fields; new clients against old hosts simply
+  skip the hint. Protocol stays 20.
+- The manual LOAD MAP/RESEND MAP buttons remain as a fallback.
+
 ## 0.9.16 — handshake retry for flaky Steam P2P
 
 - The client now resends `Hello` every 2 seconds until it receives `Welcome`.

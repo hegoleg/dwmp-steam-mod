@@ -480,6 +480,9 @@ namespace DummyWar.Multiplayer
                             SendStartBattle(c);
                         }
                     }
+                    // Also update PlayerList; its small map hint makes the
+                    // client auto-load even if StartBattle is delayed.
+                    BroadcastPlayerList();
                 }
                 if (!GameAccess.Editing(Editor))
                 {
@@ -1187,6 +1190,12 @@ namespace DummyWar.Multiplayer
                     w.Write(false);
                     w.Write(c.ControlledId);
                 }
+                // Small map hint. PlayerList is already delivered during the
+                // handshake, so a client can auto-load even if the larger
+                // StartBattle message is delayed or lost.
+                bool hostInBattle = IsBattleMap(CurrentScene);
+                w.Write(hostInBattle);
+                Wire.WriteString(w, hostInBattle ? CurrentScene : SelectedMap);
             });
         }
 
@@ -1233,6 +1242,20 @@ namespace DummyWar.Multiplayer
                         LocalSide = p.Side;
                         break;
                     }
+                }
+            }
+            // New hosts append a small "host is in battle + map" hint. Old
+            // hosts do not, so read it only if the message still has bytes.
+            if (r.BaseStream.Position < r.BaseStream.Length)
+            {
+                bool hostInBattle = r.ReadBoolean();
+                string map = Wire.ReadString(r);
+                if (hostInBattle && !string.IsNullOrEmpty(map) &&
+                    CurrentScene == "MainMenu" && !loading && Editor == null)
+                {
+                    SelectedMap = map;
+                    Plugin.Info("Host is in battle; auto-loading " + map);
+                    ForceLoadMap();
                 }
             }
         }
