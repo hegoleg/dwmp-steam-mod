@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.16 — handshake retry for flaky Steam P2P
+
+- The client now resends `Hello` every 2 seconds until it receives `Welcome`.
+  A lost Hello/Welcome on a fresh Steam P2P session no longer leaves the
+  client stuck at "Waiting for the host" with no player list identity.
+- Logs "Hello retry: still waiting for Welcome" so a one-way P2P session is
+  visible in `dwmp.log`.
+- Protocol stays 20; 0.9.12–0.9.15 clients can connect.
+
 ## 0.9.15 — client-side LOAD MAP recovery
 
 - Added a **LOAD MAP** button to the client lobby while it is still in the

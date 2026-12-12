@@ -107,6 +107,8 @@ namespace DummyWar.Multiplayer
         internal bool clientBattleReady;
         internal bool loading;
         private float loadingAt;
+        private bool welcomeReceived;
+        private float nextHelloRetryAt;
         private float nextLogFlushAt;
 
         internal string CurrentScene = "";
@@ -343,6 +345,7 @@ namespace DummyWar.Multiplayer
             RemoveUnauthorizedClientSpawns();
             DrainNetwork();
             UpdateNetworkHealth();
+            UpdateHandshakeRetry();
             UpdateBattleSyncRetry();
             UpdateSceneSyncRetry();
             UpdateEditorSync();
@@ -509,6 +512,27 @@ namespace DummyWar.Multiplayer
         }
 
         private bool CanSendLocalControls => testHost || testClient || (Application.isFocused && !PanelOpen);
+
+        private void UpdateHandshakeRetry()
+        {
+            if (!IsClient || !Connected || welcomeReceived)
+            {
+                nextHelloRetryAt = 0f;
+                return;
+            }
+            if (nextHelloRetryAt <= 0f)
+            {
+                nextHelloRetryAt = Time.unscaledTime + 2f;
+                return;
+            }
+            if (Time.unscaledTime < nextHelloRetryAt)
+            {
+                return;
+            }
+            nextHelloRetryAt = Time.unscaledTime + 2f;
+            Plugin.Info("Hello retry: still waiting for Welcome");
+            SendHello();
+        }
 
         private void UpdateNetworkHealth()
         {
@@ -702,6 +726,8 @@ namespace DummyWar.Multiplayer
             peer = connected;
             lastPeerMessageAt = Time.unscaledTime;
             remoteConnected = true;
+            welcomeReceived = false;
+            nextHelloRetryAt = Time.unscaledTime + 2f;
             SendHello();
             SteamLobby.Status = "Connected via Steam P2P.";
             SetStatus("Connected to Steam lobby host. Waiting for the host...");
@@ -1828,6 +1854,8 @@ namespace DummyWar.Multiplayer
             LocalSessionId = sessionId;
             LocalSide = yourSide;
             Cooperative = coop;
+            welcomeReceived = true;
+            nextHelloRetryAt = 0f;
             if (!Cooperative && LocalSide == RemoteSide)
             {
                 LocalSide = 1 - RemoteSide;
@@ -2217,6 +2245,8 @@ namespace DummyWar.Multiplayer
             RemoteName = "";
             RemoteSide = -1;
             LocalSessionId = 0;
+            welcomeReceived = false;
+            nextHelloRetryAt = 0f;
             Clients.Clear();
             ClientPlayers.Clear();
             battleActive = false;
@@ -2298,6 +2328,8 @@ namespace DummyWar.Multiplayer
             RestoreBackgroundSetting();
             remoteConnected = false;
             RemoteName = "";
+            welcomeReceived = false;
+            nextHelloRetryAt = 0f;
             battleActive = false;
             replicasReady = false;
             clientBattleReady = false;
