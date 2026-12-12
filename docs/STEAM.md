@@ -24,7 +24,9 @@ integration.
 
 - Steam is running and signed in on both machines.
 - Both players use the same game version (0.0.5 Hotfix1) and the same mod
-  build (0.9.6, protocol 15). Build 0.9.5 (protocol 14) cannot join 0.9.6;
+  build (0.9.7, protocol 15). Build 0.9.5 (protocol 14) cannot join 0.9.6+;
+  0.9.6 and 0.9.7 share protocol 15 and can connect, but 0.9.7 adds the update
+  check.
   update both machines.
 - `steam_api64.dll` and `steam_appid.txt` are next to `DummyWar.exe`.
 - Steam friends are **not** required for the public server browser.

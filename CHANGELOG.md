@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.7 — startup update check
+
+- On startup the mod fetches a small `version.txt` from the public GitHub
+  repository and compares it with the local version.
+- If a newer version exists, the window shows an `UPDATE <version>` button;
+  clicking it opens the Google Drive folder with `DWMP-Steam-Mod-latest.zip`.
+- The status bar and chat receive an update notice with the download link.
+- A protocol mismatch during a join now includes the latest version and the
+  download link, so an older client gets a clear “update the mod” message.
+- `CheckUpdates=True` in `DummyWar_MP.ini`; the check is silent if the network
+  is unavailable.
+- Protocol stays 15, so 0.9.6 and 0.9.7 can still connect; the prompt is for
+  feature updates.
+
 ## 0.9.6 — direct voice mesh
 
 - Voice no longer goes through the host as a relay. Each client sends its

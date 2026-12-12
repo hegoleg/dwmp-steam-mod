@@ -250,6 +250,7 @@ namespace DummyWar.Multiplayer
             CapturePoints = gameObject.AddComponent<CaptureController>();
             ParseTestArguments();
             Plugin.Info("Multiplayer manager ready. F7 - panel, F5 - possess, F6 - release.");
+            UpdateChecker.Check(this);
         }
 
         private void OnDestroy()
@@ -1724,7 +1725,7 @@ namespace DummyWar.Multiplayer
             if (version != ProtocolVersion)
             {
                 Plugin.Warn("Protocol mismatch " + version + " vs " + ProtocolVersion);
-                SendTo(from, MsgType.Notice, w => Wire.WriteString(w, "Protocol mismatch: update the mod on both machines."));
+                SendTo(from, MsgType.Notice, w => Wire.WriteString(w, UpdateChecker.ProtocolHint()));
                 RemoveClient(from, "Protocol mismatch");
                 return;
             }
@@ -1756,7 +1757,7 @@ namespace DummyWar.Multiplayer
             bool coop = r.ReadBoolean();
             if (version != ProtocolVersion)
             {
-                SetStatus("Protocol mismatch: update the mod on both machines.");
+                SetStatus(UpdateChecker.ProtocolHint());
                 ClosePeer();
                 return;
             }
@@ -1897,6 +1898,12 @@ namespace DummyWar.Multiplayer
             Status = ModText.Dynamic(text);
             StatusUntil = Time.unscaledTime + 8f;
             Plugin.Info("Status: " + text);
+        }
+
+        internal void OnUpdateAvailable(string latest)
+        {
+            SetStatus("Доступно обновление мода: " + latest + ". Скачать: " + UpdateChecker.DownloadUrl);
+            Notice("Обновление мода: " + latest + ". Скачать: " + UpdateChecker.DownloadUrl);
         }
 
         internal void Notice(string text)

@@ -15,6 +15,7 @@ namespace DummyWar.Multiplayer
         private Text uiTitle;
         private Text uiStatus;
         private Text uiHint;
+        private UIKit.ButtonParts uiUpdate;
 
         private UIKit.ButtonParts[] uiTabs = new UIKit.ButtonParts[4];
         private GameObject uiTabOnline;
@@ -127,6 +128,12 @@ namespace DummyWar.Multiplayer
                     12, UIKit.Muted);
                 UIKit.Place(uiHint.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -38f),
                     new Vector2(620f, 18f));
+
+                uiUpdate = UIKit.MakeButton(uiPanel, "UPDATE", "info", UIKit.Accent,
+                    OpenUpdate, 12);
+                UIKit.Place((RectTransform)uiUpdate.Button.transform, new Vector2(0f, 1f),
+                    new Vector2(700f, -12f), new Vector2(162f, 30f));
+                uiUpdate.Button.gameObject.SetActive(false);
 
                 BuildTabs();
 
@@ -785,6 +792,15 @@ namespace DummyWar.Multiplayer
             {
                 return;
             }
+            if (uiUpdate != null)
+            {
+                bool update = UpdateChecker.UpdateAvailable;
+                uiUpdate.Button.gameObject.SetActive(update);
+                if (update)
+                {
+                    uiUpdate.Label.text = "UPDATE " + UpdateChecker.LatestVersion;
+                }
+            }
             if (uiStatus != null)
             {
                 uiStatus.text = Status;
@@ -1254,6 +1270,20 @@ namespace DummyWar.Multiplayer
             SetStatus(VoiceChat.Enabled
                 ? "Voice chat on. Hold N during a battle."
                 : "Voice chat off.");
+        }
+
+        private void OpenUpdate()
+        {
+            try
+            {
+                Application.OpenURL(UpdateChecker.DownloadUrl);
+                SetStatus("Открыл ссылку на обновление. Скачай latest.zip и замени мод.");
+                Notice("Скачай DWMP-Steam-Mod-latest.zip и обнови мод.");
+            }
+            catch (Exception ex)
+            {
+                Plugin.Warn("Open update URL failed: " + ex.Message);
+            }
         }
 
         private void CopySteamId()

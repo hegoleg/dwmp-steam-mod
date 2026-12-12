@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$SteamApi64,
     [string]$Configuration = "Release",
-    [string]$Version = "0.9.6",
+    [string]$Version = "0.9.7",
     [string]$OutDir = ""
 )
 
@@ -34,6 +34,7 @@ Copy-Item $built (Join-Path $stage "DummyWar.Multiplayer.dll") -Force
 Copy-Item (Join-Path $root "packaging\DummyWar_MP.bat") $stage -Force
 Copy-Item (Join-Path $root "packaging\INSTALL_RU.bat") $stage -Force
 Copy-Item (Join-Path $root "steam_appid.txt") $stage -Force
+Copy-Item (Join-Path $root "version.txt") $stage -Force
 Copy-Item (Join-Path $root "DummyWar_MP.example.ini") (Join-Path $stage "DummyWar_MP.ini") -Force
 Copy-Item (Join-Path $root "README.md") $stage -Force
 Copy-Item (Join-Path $root "README.ru.md") $stage -Force

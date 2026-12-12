@@ -9,7 +9,7 @@ namespace DummyWar.Multiplayer
 {
     internal static class Plugin
     {
-        public const string PluginVersion = "0.9.6";
+        public const string PluginVersion = "0.9.7";
 
         public static int Port = 47821;
         public static string PlayerName = "Player";
@@ -43,6 +43,7 @@ namespace DummyWar.Multiplayer
         public static bool VoiceChat = true;
         public static bool DeployOnDeath = true;
         public static int RespawnDelay = 10;
+        public static bool CheckUpdates = true;
 
         private static readonly object logLock = new object();
         private static string baseDir;
@@ -119,6 +120,7 @@ namespace DummyWar.Multiplayer
                 if (values.TryGetValue("VoiceChat", out v) && bool.TryParse(v, out b)) VoiceChat = b;
                 if (values.TryGetValue("DeployOnDeath", out v) && bool.TryParse(v, out b)) DeployOnDeath = b;
                 if (values.TryGetValue("RespawnDelay", out v) && int.TryParse(v, out n)) RespawnDelay = Mathf.Clamp(n, 3, 30);
+                if (values.TryGetValue("CheckUpdates", out v) && bool.TryParse(v, out b)) CheckUpdates = b;
                 if (!File.Exists(path))
                 {
                     File.WriteAllText(path,
@@ -133,6 +135,7 @@ namespace DummyWar.Multiplayer
                         "VoiceChat=" + VoiceChat + "\n" +
                         "DeployOnDeath=" + DeployOnDeath + "\n" +
                         "RespawnDelay=" + RespawnDelay + "\n" +
+                        "CheckUpdates=" + CheckUpdates + "\n" +
                         "Verbose=False\n");
                 }
             }
@@ -158,6 +161,7 @@ namespace DummyWar.Multiplayer
                     "VoiceChat=" + VoiceChat + "\r\n" +
                     "DeployOnDeath=" + DeployOnDeath + "\r\n" +
                     "RespawnDelay=" + RespawnDelay + "\r\n" +
+                    "CheckUpdates=" + CheckUpdates + "\r\n" +
                     "Verbose=" + Verbose + "\r\n");
             }
             catch

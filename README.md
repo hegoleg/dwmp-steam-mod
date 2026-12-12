@@ -24,6 +24,8 @@ transport (Spacewar appid 480).
 - lobby: player list, sides, readiness, kick, chat;
 - **proximity voice chat** on Steam: hold `N` in battle, only players near
   your soldier hear you, volume falls off with distance;
+- startup update check: if a newer version is published, the window shows an
+  `UPDATE` button with a link to the download folder;
 - death/respawn: a downed soldier can still be revived by a medic; press
   `SPAWN` in the **Lobby** tab to start a host-controlled respawn countdown;
 - each client controls its own soldier;
