@@ -393,16 +393,36 @@ namespace DummyWar.Multiplayer
 
         private void WriteWorldObjects(BinaryWriter w)
         {
-            HandGrenade[] grenades = Object.FindObjectsByType<HandGrenade>(FindObjectsSortMode.None);
-            w.Write(grenades.Length + Rocket.All.Count + Vog.All.Count + AirDrone.Every.Count);
+            List<HandGrenade> grenades = new List<HandGrenade>();
+            HandGrenade[] found = Object.FindObjectsByType<HandGrenade>(FindObjectsSortMode.None);
+            for (int i = 0; i < found.Length; i++)
+            {
+                if (found[i]) grenades.Add(found[i]);
+            }
+            List<Rocket> rockets = new List<Rocket>();
+            for (int i = 0; i < Rocket.All.Count; i++)
+            {
+                if (Rocket.All[i]) rockets.Add(Rocket.All[i]);
+            }
+            List<Vog> vogs = new List<Vog>();
+            for (int i = 0; i < Vog.All.Count; i++)
+            {
+                if (Vog.All[i]) vogs.Add(Vog.All[i]);
+            }
+            List<AirDrone> drones = new List<AirDrone>();
+            for (int i = 0; i < AirDrone.Every.Count; i++)
+            {
+                if (AirDrone.Every[i]) drones.Add(AirDrone.Every[i]);
+            }
+            w.Write(grenades.Count + rockets.Count + vogs.Count + drones.Count);
             foreach (HandGrenade grenade in grenades)
             {
                 WriteWorldPose(w, WorldKind.Grenade, grenade);
                 Wire.WriteString(w, grenade.Def?.Id ?? "mk2");
             }
-            foreach (Rocket rocket in Rocket.All) WriteWorldPose(w, WorldKind.Rocket, rocket);
-            foreach (Vog round in Vog.All) WriteWorldPose(w, WorldKind.Vog, round);
-            foreach (AirDrone drone in AirDrone.Every)
+            foreach (Rocket rocket in rockets) WriteWorldPose(w, WorldKind.Rocket, rocket);
+            foreach (Vog round in vogs) WriteWorldPose(w, WorldKind.Vog, round);
+            foreach (AirDrone drone in drones)
             {
                 bool fpv = drone is FpvDrone;
                 FpvDrone scout = drone as FpvDrone;
@@ -434,7 +454,7 @@ namespace DummyWar.Multiplayer
             snapshotPilots.Clear();
             foreach (CombatBrain pilot in CombatBrain.All)
             {
-                if (DroneKind(pilot) != 0 && GetBrainId(pilot) > 0) snapshotPilots.Add(pilot);
+                if (pilot && DroneKind(pilot) != 0 && GetBrainId(pilot) > 0) snapshotPilots.Add(pilot);
             }
             w.Write(snapshotPilots.Count);
             foreach (CombatBrain pilot in snapshotPilots)

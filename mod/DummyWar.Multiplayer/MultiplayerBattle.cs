@@ -31,6 +31,8 @@ namespace DummyWar.Multiplayer
         private UnitDesc lastLocalUnitDesc;
         private float nextClientBattleReadyAt;
         private float nextFightResendAt;
+        private float battleReadyDeadline;
+        private bool snapshotTimeoutLogged;
         private byte[] lastFightContent;
         private int lastFightMax;
         private int lastFightHostSide;
@@ -1121,6 +1123,8 @@ namespace DummyWar.Multiplayer
             lastFightHostSide = LocalSide;
             lastFightMode = (int)ModeChoice;
             nextFightResendAt = Time.unscaledTime + 5f;
+            battleReadyDeadline = Time.unscaledTime + 5f;
+            snapshotTimeoutLogged = false;
             for (int i = 0; i < Clients.Count; i++)
             {
                 ClientSession c = Clients[i];
@@ -1323,6 +1327,16 @@ namespace DummyWar.Multiplayer
             // A new host session can have a lower unscaled time; stale values
             // would silently drop every incoming snapshot.
             lastSnapshotTime = 0f;
+            // Starting a battle removes the local objects; that is not a death.
+            // Without this reset the deploy panel opens and requests a spawn.
+            hadLivingPossession = false;
+            LocalDeployAvailable = false;
+            deployPanelOpened = false;
+            spawnPending = false;
+            hostSpawnAt = -1f;
+            clientSpawnAt = -1f;
+            pendingDeployId = -1;
+            DeployStatus = "";
             PanelOpen = false;
             MatchWinner = -1;
             LastKillCount = 0;
@@ -1916,7 +1930,16 @@ namespace DummyWar.Multiplayer
 
         private void CaptureBattleSnapshot()
         {
-            if (!IsHost || Clients.Count == 0 || !battleActive || !AllClientsBattleReady()) return;
+            if (!IsHost || Clients.Count == 0 || !battleActive) return;
+            if (!AllClientsBattleReady())
+            {
+                if (Time.unscaledTime < battleReadyDeadline) return;
+                if (!snapshotTimeoutLogged)
+                {
+                    snapshotTimeoutLogged = true;
+                    Plugin.Warn("Starting snapshots before all clients acknowledged BattleReady");
+                }
+            }
             float now = Time.unscaledTime;
             if (now < NextSnapshotAt) return;
             float interval = 1f / Mathf.Clamp(Plugin.SnapshotHz, 5, 30);
@@ -2572,11 +2595,34 @@ namespace DummyWar.Multiplayer
                     }
                     w.Write(Time.unscaledTime);
                     w.Write(1f / Mathf.Clamp(Plugin.SnapshotHz, 5, 30));
-                    w.Write(brains.Count);
+
+                    // Serialize each object into its own buffer. On a busy map a
+                    // single destroyed/odd object must not abort the whole
+                    // snapshot and leave every client stuck at "synchronizing".
+                    List<byte[]> unitBlocks = new List<byte[]>(brains.Count);
                     for (int i = 0; i < brains.Count; i++)
                     {
-                        WriteUnitState(w, brains[i]);
+                        try
+                        {
+                            using (MemoryStream us = new MemoryStream(2048))
+                            using (BinaryWriter uw = new BinaryWriter(us, Encoding.UTF8))
+                            {
+                                WriteUnitState(uw, brains[i]);
+                                uw.Flush();
+                                unitBlocks.Add(us.ToArray());
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Plugin.Error("Unit snapshot " + brains[i].name + " failed: " + ex);
+                        }
                     }
+                    w.Write(unitBlocks.Count);
+                    for (int i = 0; i < unitBlocks.Count; i++)
+                    {
+                        w.Write(unitBlocks[i]);
+                    }
+
                     List<Vehicle> cars = new List<Vehicle>();
                     for (int i = 0; i < Vehicle.All.Count; i++)
                     {
@@ -2586,42 +2632,76 @@ namespace DummyWar.Multiplayer
                             cars.Add(v);
                         }
                     }
-                    w.Write(cars.Count);
+                    List<byte[]> carBlocks = new List<byte[]>(cars.Count);
                     for (int i = 0; i < cars.Count; i++)
                     {
                         Vehicle v = cars[i];
-                        int id = GetVehicleId(v);
-                        w.Write(id);
-                        Wire.WriteVector3(w, v.transform.position);
-                        Wire.WriteQuaternion(w, v.transform.rotation);
-                        Wire.WriteVector3(w, v.Body ? v.Body.velocity : Vector3.zero);
-                        w.Write(v.Wrecked);
-                        GunMount gun = v.Gun;
-                        bool hasGun = gun != null;
-                        w.Write(hasGun);
-                        if (hasGun)
+                        try
                         {
-                            w.Write(gun.Yaw);
-                            w.Write(gun.Pitch);
-                            w.Write(gun.Kick);
+                            using (MemoryStream vs = new MemoryStream(1024))
+                            using (BinaryWriter vw = new BinaryWriter(vs, Encoding.UTF8))
+                            {
+                                vw.Write(GetVehicleId(v));
+                                Wire.WriteVector3(vw, v.transform.position);
+                                Wire.WriteQuaternion(vw, v.transform.rotation);
+                                Wire.WriteVector3(vw, v.Body ? v.Body.velocity : Vector3.zero);
+                                vw.Write(v.Wrecked);
+                                GunMount gun = v.Gun;
+                                bool hasGun = gun != null;
+                                vw.Write(hasGun);
+                                if (hasGun)
+                                {
+                                    vw.Write(gun.Yaw);
+                                    vw.Write(gun.Pitch);
+                                    vw.Write(gun.Kick);
+                                }
+                                Transform[] wheels = GameAccess.GetWheels(v);
+                                int wheelCount = Mathf.Min(255, wheels.Length);
+                                vw.Write((byte)wheelCount);
+                                for (int k = 0; k < wheelCount; k++)
+                                {
+                                    Transform wheel = wheels[k];
+                                    Wire.WriteVector3(vw, wheel ? wheel.localPosition : Vector3.zero);
+                                    Wire.WriteQuaternion(vw, wheel ? wheel.localRotation : Quaternion.identity);
+                                }
+                                Transform steering = GameAccess.GetSteering(v);
+                                vw.Write(steering != null);
+                                if (steering != null)
+                                {
+                                    Wire.WriteQuaternion(vw, steering.localRotation);
+                                }
+                                vw.Flush();
+                                carBlocks.Add(vs.ToArray());
+                            }
                         }
-                        Transform[] wheels = GameAccess.GetWheels(v);
-                        int wheelCount = Mathf.Min(255, wheels.Length);
-                        w.Write((byte)wheelCount);
-                        for (int k = 0; k < wheelCount; k++)
+                        catch (Exception ex)
                         {
-                            Transform wheel = wheels[k];
-                            Wire.WriteVector3(w, wheel ? wheel.localPosition : Vector3.zero);
-                            Wire.WriteQuaternion(w, wheel ? wheel.localRotation : Quaternion.identity);
-                        }
-                        Transform steering = GameAccess.GetSteering(v);
-                        w.Write(steering != null);
-                        if (steering != null)
-                        {
-                            Wire.WriteQuaternion(w, steering.localRotation);
+                            Plugin.Error("Vehicle snapshot failed: " + ex);
                         }
                     }
-                    WriteWorldObjects(w);
+                    w.Write(carBlocks.Count);
+                    for (int i = 0; i < carBlocks.Count; i++)
+                    {
+                        w.Write(carBlocks[i]);
+                    }
+
+                    byte[] worldBytes;
+                    try
+                    {
+                        using (MemoryStream ws = new MemoryStream(4096))
+                        using (BinaryWriter ww = new BinaryWriter(ws, Encoding.UTF8))
+                        {
+                            WriteWorldObjects(ww);
+                            ww.Flush();
+                            worldBytes = ws.ToArray();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Plugin.Error("World object snapshot failed: " + ex);
+                        worldBytes = new byte[4]; // zero world objects
+                    }
+                    w.Write(worldBytes);
                 }
                 snapshotBytes = ms.ToArray();
                 Send(MsgType.Snapshot, snapshotBytes);

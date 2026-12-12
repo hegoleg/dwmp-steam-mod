@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.10 — snapshots start even when a client is slow
+
+- The host no longer waits forever for every client to acknowledge
+  `BattleReady`: after 5 s it starts sending descriptors and snapshots anyway.
+  A slow or half-broken client can no longer freeze the whole session.
+- Snapshot serialization is isolated per unit, per vehicle and for world
+  objects. A single destroyed grenade/rocket/drone or odd ragdoll part no
+  longer aborts the whole snapshot and leaves clients at "synchronizing".
+  The failing object is logged and skipped; the rest keeps syncing.
+- Starting a battle no longer leaves `hadLivingPossession` set, so the client
+  no longer opens the respawn panel and asks to spawn while still alive.
+- Protocol version 18; 0.9.9 clients are not compatible.
+
 ## 0.9.9 — battle synchronization recovery
 
 - Fixed clients getting stuck as `OBSERVER` with "Cannot take that soldier:
