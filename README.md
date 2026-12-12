@@ -128,10 +128,11 @@ downed.
 ## License
 
 The **original modifications** are MIT-licensed (see [`LICENSE`](LICENSE)).
-The upstream DWMP base is **not** covered by that MIT grant and remains
-“all rights reserved” by iwannabeaskel until a separate permission is granted.
-Distribution of the combined work requires the upstream author’s permission.
-Third-party components are listed in
+The upstream DWMP base is **not** covered by that MIT grant: it remains
+“all rights reserved” by iwannabeaskel. The upstream author granted permission
+to publish this fork with attribution (see [`PERMISSION.md`](PERMISSION.md));
+that permission does not give third parties a separate license to reuse the
+upstream code. Third-party components are listed in
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ## Credits
