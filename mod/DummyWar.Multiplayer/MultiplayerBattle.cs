@@ -24,6 +24,7 @@ namespace DummyWar.Multiplayer
         private int announcedFightRevision;
         private int appliedFightRevision;
         private int confirmedClientUnitId = -1;
+        private bool hadLivingPossession;
 
         internal void PollGameTransitions()
         {
@@ -1746,6 +1747,7 @@ namespace DummyWar.Multiplayer
             {
                 AutoPossessScheduled = false;
                 AutoPossessDone = true;
+                hadLivingPossession = false;
             }
             ManualRelease = manual;
             if (IsClient && localDrone != null) SetLocalDrone(null);
@@ -1810,7 +1812,29 @@ namespace DummyWar.Multiplayer
 
         private void UpdateAutoPossession()
         {
-            if (!battleActive || !AutoPossessScheduled)
+            if (!battleActive)
+            {
+                hadLivingPossession = false;
+                return;
+            }
+            if (Director != null)
+            {
+                CombatBrain possessed = Director.Possessed;
+                if (possessed != null && possessed.Alive)
+                {
+                    hadLivingPossession = true;
+                }
+                else if (hadLivingPossession)
+                {
+                    hadLivingPossession = false;
+                    if (Plugin.AutoPossess && !ManualRelease && !AutoPossessScheduled)
+                    {
+                        Plugin.Info("Local soldier is down; scheduling auto-possession.");
+                        ScheduleAutoPossess(1.2f);
+                    }
+                }
+            }
+            if (!AutoPossessScheduled)
             {
                 return;
             }
@@ -1854,7 +1878,11 @@ namespace DummyWar.Multiplayer
 
         private bool TryAutoPossess()
         {
-            if (Director == null || Director.Possessed != null)
+            if (Director == null)
+            {
+                return false;
+            }
+            if (Director.Possessed != null && Director.Possessed.Alive)
             {
                 return true;
             }
@@ -1878,7 +1906,7 @@ namespace DummyWar.Multiplayer
                     continue;
                 }
                 int id = GetBrainId(b);
-                if (IsClient && (id <= 0 || id == HostPossessedId))
+                if (IsClient && (id <= 0 || id == HostPossessedId || IsControlledByOtherClient(id)))
                 {
                     continue;
                 }
@@ -1904,6 +1932,23 @@ namespace DummyWar.Multiplayer
             Notice("You are " + pick.name + " (" + SideName(pick.Team) + ")");
             Plugin.Info("Auto possessed " + pick.name + " net " + GetBrainId(pick));
             return true;
+        }
+
+        private bool IsControlledByOtherClient(int unitId)
+        {
+            if (!IsClient || unitId <= 0)
+            {
+                return false;
+            }
+            for (int i = 0; i < ClientPlayers.Count; i++)
+            {
+                PlayerInfo player = ClientPlayers[i];
+                if (player != null && player.Id != LocalSessionId && player.ControlledId == unitId)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private void SendDescriptorsAndSnapshot()

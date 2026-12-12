@@ -2,7 +2,10 @@
 
 ## 0.9.3 — proximity voice chat
 
-- Push-to-talk voice on `V` during a battle.
+- Push-to-talk voice on `N` during a battle (`V` is the game's camera-view
+  key, so it is not used).
+- After the controlled soldier dies, auto-possession schedules another living
+  soldier of the same side after about 1.2 s; no manual `F5` is required.
 - Uses Steam Voice: Steam captures and compresses the microphone; the mod
   sends the compressed packets over the existing P2P transport and decodes
   them on the receiving side.

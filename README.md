@@ -21,8 +21,9 @@ transport (Spacewar appid 480).
   request needed;
 - direct SteamID64 join and LAN remain as fallbacks;
 - lobby: player list, sides, readiness, kick, chat;
-- **proximity voice chat** on Steam: hold `V` in battle, only players near
+- **proximity voice chat** on Steam: hold `N` in battle, only players near
   your soldier hear you, volume falls off with distance;
+- automatic re-possession of another soldier after you die;
 - each client controls its own soldier;
 - several clients can build and play on the same side;
 - scenario merge: a new client does not wipe units placed by another client;
@@ -81,7 +82,7 @@ it from a local Steam installation or the Steamworks SDK. See
 5. Host: `LOAD BATTLE FOR BOTH`; everyone builds their side and presses
    `READY`.
 6. Chat: open the **Chat** tab, type a message and press Enter.
-7. Voice: hold `V` during a battle. Voice is positional — nearby soldiers
+7. Voice: hold `N` during a battle. Voice is positional — nearby soldiers
    hear you, distant ones do not. Voice can be disabled in **Settings**.
 
 > Voice uses Steam Voice and the Steam transport. LAN mode has no voice yet.

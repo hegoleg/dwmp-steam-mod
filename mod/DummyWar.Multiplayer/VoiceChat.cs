@@ -150,7 +150,7 @@ namespace DummyWar.Multiplayer
             }
             MultiplayerManager manager = MultiplayerManager.Instance;
             if (manager == null || manager.PanelOpen ||
-                !Input.GetKey(KeyCode.V) || !CanTalk())
+                !Input.GetKey(KeyCode.N) || !CanTalk())
             {
                 StopTalking();
                 return;

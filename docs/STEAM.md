@@ -50,8 +50,9 @@ use complies with Valve’s Steamworks SDK license.
 6. Host: `LOAD BATTLE FOR BOTH`. Each player builds their own side and presses
    `READY`.
 7. Chat is in the **Chat** tab.
-8. Voice: hold `V` in battle. Only soldiers near you hear you; the sound is
+8. Voice: hold `N` in battle. Only soldiers near you hear you; the sound is
    attenuated from 2 m to 35 m. Disable it in **Settings**.
+   (`V` is the game's camera-view key, so voice uses `N`.)
 
 ### Voice chat
 
@@ -62,8 +63,11 @@ use complies with Valve’s Steamworks SDK license.
   relays them to the other clients. The host's own voice goes to all clients.
 - Each speaker gets a spatial `AudioSource` attached to their possessed
   soldier; volume falls off logarithmically with distance.
-- Push-to-talk is `V`. Voice works only in Steam mode and only during a
+- Push-to-talk is `N`. Voice works only in Steam mode and only during a
   battle. LAN mode has no voice yet.
+- If the controlled soldier dies, the mod schedules auto-possession of another
+  living soldier on the same side after about 1.2 s. This applies to host and
+  clients. If no living soldier remains, it keeps retrying for 20 s.
 - If the microphone is muted or Windows denies microphone access, no voice
   packets are produced; the rest of the mod is unaffected.
 

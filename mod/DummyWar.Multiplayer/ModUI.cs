@@ -129,7 +129,7 @@ namespace DummyWar.Multiplayer
                     new Vector2(844f, 34f));
 
                 Text footer = UIKit.Label(uiPanel,
-                    "F7 close · F5 possess · F6 release · V voice · Esc menu", 11,
+                    "F7 close · F5 possess · F6 release · N voice · Esc menu", 11,
                     new Color(1f, 1f, 1f, 0.35f), TextAnchor.MiddleLeft);
                 UIKit.Place(footer.rectTransform, new Vector2(0f, 0f), new Vector2(18f, 12f),
                     new Vector2(500f, 18f));
@@ -532,7 +532,7 @@ namespace DummyWar.Multiplayer
             Text voiceLabel = UIKit.Label(root, "VOICE CHAT", 11, UIKit.Muted);
             UIKit.Place(voiceLabel.rectTransform, new Vector2(0f, 1f), new Vector2(18f, -340f),
                 new Vector2(200f, 16f));
-            uiVoice = UIKit.MakeButton(root, "VOICE CHAT: ON (HOLD V)", "info",
+            uiVoice = UIKit.MakeButton(root, "VOICE CHAT: ON (HOLD N)", "info",
                 UIKit.PanelLight, ToggleVoice, 13);
             UIKit.Place((RectTransform)uiVoice.Button.transform, new Vector2(0f, 1f),
                 new Vector2(18f, -358f), new Vector2(380f, 34f));
@@ -543,7 +543,7 @@ namespace DummyWar.Multiplayer
                 new Vector2(18f, -400f), new Vector2(380f, 58f));
 
             Text help = UIKit.Label(root,
-                "Steam: launch Steam and Spacewar (app 480), keep the mod's steam_appid.txt next to the game, then use Online to create or join a room. LAN: switch Connection to LAN (TCP), the host shares its IP, the client enters it in Direct Connect. Hotkeys: F7 panel, F5 possess, F6 release, V voice.",
+                "Steam: launch Steam and Spacewar (app 480), keep the mod's steam_appid.txt next to the game, then use Online to create or join a room. LAN: switch Connection to LAN (TCP), the host shares its IP, the client enters it in Direct Connect. Hotkeys: F7 panel, F5 possess, F6 release, N voice.",
                 12, UIKit.Muted, TextAnchor.UpperLeft);
             help.horizontalOverflow = HorizontalWrapMode.Wrap;
             help.verticalOverflow = VerticalWrapMode.Truncate;
@@ -1064,14 +1064,14 @@ namespace DummyWar.Multiplayer
             if (uiVoice != null)
             {
                 uiVoice.Label.text = VoiceChat.Enabled
-                    ? "VOICE CHAT: ON (HOLD V)" : "VOICE CHAT: OFF";
+                    ? "VOICE CHAT: ON (HOLD N)" : "VOICE CHAT: OFF";
                 uiVoice.Back.color = VoiceChat.Enabled
                     ? new Color(0.22f, 0.42f, 0.24f, 0.95f) : UIKit.PanelLight;
             }
             if (uiVoiceHint != null)
             {
                 uiVoiceHint.text = UseSteam
-                    ? "Hold V during a battle. Steam captures the microphone; only soldiers near you hear you, and volume falls off with distance."
+                    ? "Hold N during a battle. Steam captures the microphone; only soldiers near you hear you, and volume falls off with distance."
                     : "Voice chat requires Steam mode. LAN mode has no voice yet.";
             }
             if (uiSettingsStatus != null)
@@ -1140,7 +1140,7 @@ namespace DummyWar.Multiplayer
             Plugin.VoiceChat = VoiceChat.Enabled;
             Plugin.SaveConfig();
             SetStatus(VoiceChat.Enabled
-                ? "Voice chat on. Hold V during a battle."
+                ? "Voice chat on. Hold N during a battle."
                 : "Voice chat off.");
         }
 

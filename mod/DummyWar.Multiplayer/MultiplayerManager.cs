@@ -368,7 +368,7 @@ namespace DummyWar.Multiplayer
             }
             if (!PanelOpen && VoiceChat.Enabled)
             {
-                if (Input.GetKeyDown(KeyCode.V))
+                if (Input.GetKeyDown(KeyCode.N))
                 {
                     VoiceChat.StartTalking();
                 }
