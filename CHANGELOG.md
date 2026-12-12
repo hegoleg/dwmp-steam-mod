@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.3 — proximity voice chat
+## 0.9.4 — proximity voice chat and death auto-respawn
 
 - Push-to-talk voice on `N` during a battle (`V` is the game's camera-view
   key, so it is not used).

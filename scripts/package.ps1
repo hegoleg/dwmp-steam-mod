@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$SteamApi64,
     [string]$Configuration = "Release",
-    [string]$Version = "0.9.3",
+    [string]$Version = "0.9.4",
     [string]$OutDir = ""
 )
 

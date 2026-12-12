@@ -24,7 +24,7 @@ integration.
 
 - Steam is running and signed in on both machines.
 - Both players use the same game version (0.0.5 Hotfix1) and the same mod
-  build (0.9.3, protocol 13).
+  build (0.9.4, protocol 13).
 - `steam_api64.dll` and `steam_appid.txt` are next to `DummyWar.exe`.
 - Steam friends are **not** required for the public server browser.
 
