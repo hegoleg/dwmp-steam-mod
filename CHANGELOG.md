@@ -1,6 +1,17 @@
 # Changelog
 
-## 0.9.5 — manual respawn with host countdown
+## 0.9.6 — direct voice mesh
+
+- Voice no longer goes through the host as a relay. Each client sends its
+  compressed voice directly to the host and to the other clients over Steam
+  P2P; the host only sends its own voice.
+- The host shares the SteamID of each lobby member in a `VoicePeers` message;
+  clients create direct voice sessions with each other.
+- Host voice relay code removed; this reduces host upload/CPU load in
+  six-player sessions.
+- Protocol version 15; 0.9.5 clients are not compatible.
+
+## 0.9.5 - manual respawn with host countdown
 
 - Replaces 0.9.4 auto-possession with a manual, host-timed respawn.
 - Death keeps the native downed/revive window: a medic can still revive the

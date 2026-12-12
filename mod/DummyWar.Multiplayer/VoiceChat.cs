@@ -210,7 +210,7 @@ namespace DummyWar.Multiplayer
             }
             else if (manager.IsClient)
             {
-                manager.SendVoiceToHost(data, sequence);
+                manager.SendVoiceMesh(data, sequence);
             }
             if (sequence == 1 || sequence % 250 == 0)
             {
@@ -240,13 +240,8 @@ namespace DummyWar.Multiplayer
             if (from != null)
             {
                 speaker = from.Id;
-                Play(speaker, compressed);
-                manager.RelayClientVoice(from, speaker, packetSequence, compressed);
             }
-            else
-            {
-                Play(speaker, compressed);
-            }
+            Play(speaker, compressed);
         }
 
         private static int LocalUnitId(MultiplayerManager manager)

@@ -11,6 +11,7 @@ namespace DummyWar.Multiplayer
     {
         public int Id;
         public INetPeer Peer;
+        public ulong SteamId;
         public string Name = "Player";
         public int Side = 1;
         public bool Ready;

@@ -90,6 +90,7 @@ it from a local Steam installation or the Steamworks SDK. See
    `SPAWN` in **Lobby**; after the host's countdown you spawn at your team base.
 
 > Voice uses Steam Voice and the Steam transport. LAN mode has no voice yet.
+> Clients send voice directly to each other; the host is not a voice relay.
 
 Fallbacks:
 

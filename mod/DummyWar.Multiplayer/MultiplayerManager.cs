@@ -41,7 +41,7 @@ namespace DummyWar.Multiplayer
     [DefaultExecutionOrder(50)]
     internal sealed partial class MultiplayerManager : MonoBehaviour
     {
-        public const int ProtocolVersion = 14;
+        public const int ProtocolVersion = 15;
         public const int MaxClients = 5; // the host plus five clients = six players
 
         public static MultiplayerManager Instance { get; private set; }
@@ -714,6 +714,7 @@ namespace DummyWar.Multiplayer
             {
                 Id = id,
                 Peer = accepted,
+                SteamId = GetSteamId(accepted),
                 Name = "Player " + id,
                 Side = NextSideForNewClient(),
                 AutoPossess = true,
@@ -725,7 +726,14 @@ namespace DummyWar.Multiplayer
             Plugin.Info("Player accepted from " + accepted.RemoteAddress + " as #" + session.Id + " (" + Clients.Count + "/" + MaxClients + ")");
             SetStatus("Player connected, handshake...");
             BroadcastPlayerList();
+            BroadcastVoicePeers();
             SteamLobby.UpdateHostData();
+        }
+
+        private static ulong GetSteamId(INetPeer peer)
+        {
+            SteamPeer steam = peer as SteamPeer;
+            return steam != null ? steam.RemoteId : 0;
         }
 
         private int NextSideForNewClient()
@@ -863,6 +871,7 @@ namespace DummyWar.Multiplayer
             SendReadyState(to);
             SendPlayerList(to);
             SendTo(to, MsgType.RespawnConfig, w => w.Write(RespawnDelay));
+            SendVoicePeers(to);
             Plugin.Info("Sent welcome to " + to.Name + " (session " + to.Id + ")");
             if (Editor != null && IsBattleMap(CurrentScene))
             {
@@ -1022,6 +1031,35 @@ namespace DummyWar.Multiplayer
             }
         }
 
+        private void HandleVoicePeers(BinaryReader r)
+        {
+            int count = r.ReadInt32();
+            if (count < 0 || count > MaxClients + 1)
+            {
+                return;
+            }
+            List<ulong> ids = new List<ulong>();
+            for (int i = 0; i < count; i++)
+            {
+                int sessionId = r.ReadInt32();
+                ulong steamId = r.ReadUInt64();
+                if (sessionId == 0 || sessionId == LocalSessionId)
+                {
+                    continue;
+                }
+                if (steamId == 0 || steamId == SteamTransport.LocalSteamId)
+                {
+                    continue;
+                }
+                if (!ids.Contains(steamId))
+                {
+                    ids.Add(steamId);
+                }
+            }
+            SteamTransport.SetVoicePeers(ids);
+            Plugin.Info("Voice mesh peers: " + ids.Count);
+        }
+
         internal void BroadcastPlayerList()
         {
             if (!IsHost || Clients.Count == 0) return;
@@ -1029,6 +1067,42 @@ namespace DummyWar.Multiplayer
             {
                 SendPlayerList(Clients[i]);
             }
+        }
+
+        private void BroadcastVoicePeers()
+        {
+            if (!IsHost)
+            {
+                return;
+            }
+            for (int i = 0; i < Clients.Count; i++)
+            {
+                SendVoicePeers(Clients[i]);
+            }
+        }
+
+        private void SendVoicePeers(ClientSession to)
+        {
+            if (to == null)
+            {
+                return;
+            }
+            SendTo(to, MsgType.VoicePeers, w =>
+            {
+                w.Write(Clients.Count + 1);
+                w.Write(0);
+                w.Write(SteamTransport.LocalSteamId);
+                for (int i = 0; i < Clients.Count; i++)
+                {
+                    ClientSession client = Clients[i];
+                    if (client == null)
+                    {
+                        continue;
+                    }
+                    w.Write(client.Id);
+                    w.Write(client.SteamId);
+                }
+            });
         }
 
         private void SendPlayerList(ClientSession to)
@@ -1160,27 +1234,33 @@ namespace DummyWar.Multiplayer
             }
         }
 
-        internal void SendVoiceToHost(byte[] data, uint sequence)
+        internal void SendVoiceMesh(byte[] data, uint sequence)
         {
             if (!IsClient || data == null || data.Length == 0)
             {
                 return;
             }
-            Send(MsgType.Voice, w => WriteVoicePacket(w, 0, sequence, data));
-        }
-
-        internal void RelayClientVoice(ClientSession from, int speaker, uint sequence, byte[] data)
-        {
-            if (!IsHost || from == null || data == null || data.Length == 0)
+            int speaker = LocalSessionId > 0 ? LocalSessionId : 0;
+            byte[] payload;
+            using (MemoryStream ms = new MemoryStream(data.Length + 16))
             {
-                return;
-            }
-            for (int i = 0; i < Clients.Count; i++)
-            {
-                ClientSession client = Clients[i];
-                if (client != null && client != from)
+                using (BinaryWriter writer = new BinaryWriter(ms, Encoding.UTF8))
                 {
-                    SendVoicePacket(client, speaker, sequence, data);
+                    WriteVoicePacket(writer, speaker, sequence, data);
+                }
+                payload = ms.ToArray();
+            }
+            if (peer != null && peer.Alive)
+            {
+                peer.Send(MsgType.Voice, payload);
+            }
+            SteamPeer[] voicePeers = SteamTransport.GetVoicePeers();
+            for (int i = 0; i < voicePeers.Length; i++)
+            {
+                SteamPeer voicePeer = voicePeers[i];
+                if (voicePeer != null && voicePeer != peer && voicePeer.Alive)
+                {
+                    voicePeer.Send(MsgType.Voice, payload);
                 }
             }
         }
@@ -1212,6 +1292,7 @@ namespace DummyWar.Multiplayer
                 try { session.Peer?.Close(); } catch { }
                 SyncPrimaryClient();
                 BroadcastPlayerList();
+                BroadcastVoicePeers();
                 SteamLobby.UpdateHostData();
                 Plugin.Info("Client removed: " + session.Name + " (" + reason + ")");
                 SetStatus(session.Name + " left. " + reason);
@@ -1382,6 +1463,31 @@ namespace DummyWar.Multiplayer
                     Plugin.Error("Message " + message.Type + " failed: " + ex);
                 }
             }
+            SteamPeer[] voicePeers = SteamTransport.GetVoicePeers();
+            for (int i = 0; i < voicePeers.Length; i++)
+            {
+                SteamPeer voicePeer = voicePeers[i];
+                if (voicePeer == null || !voicePeer.Alive || ReferenceEquals(voicePeer, peer))
+                {
+                    continue;
+                }
+                int guardVoice = 0;
+                while (guardVoice++ < 256 && voicePeer.TryDequeue(out message))
+                {
+                    if (message.Type != MsgType.Voice)
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        HandleMessage(null, message);
+                    }
+                    catch (Exception ex)
+                    {
+                        Plugin.Error("Voice message from mesh peer failed: " + ex);
+                    }
+                }
+            }
         }
 
         private void HandleMessage(ClientSession from, NetMessage msg)
@@ -1515,6 +1621,12 @@ namespace DummyWar.Multiplayer
                         if (IsClient)
                         {
                             RespawnDelay = Mathf.Clamp(r.ReadSingle(), 3f, 30f);
+                        }
+                        break;
+                    case MsgType.VoicePeers:
+                        if (IsClient)
+                        {
+                            HandleVoicePeers(r);
                         }
                         break;
                     case MsgType.Kick:

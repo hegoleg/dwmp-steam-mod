@@ -24,7 +24,7 @@ integration.
 
 - Steam is running and signed in on both machines.
 - Both players use the same game version (0.0.5 Hotfix1) and the same mod
-  build (0.9.5, protocol 14). Build 0.9.4 (protocol 13) cannot join 0.9.5;
+  build (0.9.6, protocol 15). Build 0.9.5 (protocol 14) cannot join 0.9.6;
   update both machines.
 - `steam_api64.dll` and `steam_appid.txt` are next to `DummyWar.exe`.
 - Steam friends are **not** required for the public server browser.
@@ -60,8 +60,10 @@ use complies with Valve’s Steamworks SDK license.
 - Capture/encode and decode use Valve's `ISteamUser` voice API
   (`StartVoiceRecording`, `GetAvailableVoice`, `GetVoice`,
   `DecompressVoice`); the mod does not ship a codec.
-- The host receives a client's compressed packets, plays them locally, and
-  relays them to the other clients. The host's own voice goes to all clients.
+- The host receives a client's compressed packets and plays them locally.
+  Clients also send the same packets directly to the other clients over Steam
+  P2P, so the host does **not** relay voice. The host's own voice goes to all
+  clients.
 - Each speaker gets a spatial `AudioSource` attached to their possessed
   soldier; volume falls off logarithmically with distance.
 - Push-to-talk is `N`. Voice works only in Steam mode and only during a

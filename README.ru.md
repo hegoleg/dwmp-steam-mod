@@ -80,6 +80,7 @@ mod/DummyWar.Multiplayer/bin/Release/net472/DummyWar.Multiplayer.dll
    базе своей стороны.
 
 > Войс использует Steam Voice и Steam-транспорт. В LAN-режиме войса пока нет.
+> Клиенты отправляют голос друг другу напрямую; хост не ретранслирует его.
 
 Запасные варианты:
 

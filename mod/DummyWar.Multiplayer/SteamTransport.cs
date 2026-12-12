@@ -131,6 +131,7 @@ namespace DummyWar.Multiplayer
         private static Action<INetPeer> accepted;
         private static readonly ConcurrentDictionary<ulong, SteamPeer> peers =
             new ConcurrentDictionary<ulong, SteamPeer>();
+        private static readonly HashSet<ulong> voicePeers = new HashSet<ulong>();
 
         private const int P2PSessionRequestCallbackId = 1202;
 
@@ -218,7 +219,79 @@ namespace DummyWar.Multiplayer
             if (peer != null)
             {
                 peers.TryRemove(peer.RemoteId, out ignored);
+                voicePeers.Remove(peer.RemoteId);
             }
+        }
+
+        public static SteamPeer EnsureVoicePeer(ulong remote)
+        {
+            if (!initialized || remote == 0 || remote == LocalSteamId)
+            {
+                return null;
+            }
+            SteamPeer existing;
+            if (peers.TryGetValue(remote, out existing) && existing != null && existing.Alive)
+            {
+                voicePeers.Add(remote);
+                return existing;
+            }
+            SteamNative.SteamAPI_ISteamNetworking_AcceptP2PSessionWithUser(networkingInterface, remote);
+            SteamPeer peer = new SteamPeer(remote);
+            voicePeers.Add(remote);
+            Plugin.Info("Voice mesh peer prepared: " + remote);
+            return peer;
+        }
+
+        internal static void SetVoicePeers(List<ulong> ids)
+        {
+            if (!initialized)
+            {
+                return;
+            }
+            List<ulong> remove = new List<ulong>();
+            foreach (ulong id in voicePeers)
+            {
+                if (ids == null || !ids.Contains(id))
+                {
+                    remove.Add(id);
+                }
+            }
+            for (int i = 0; i < remove.Count; i++)
+            {
+                ulong id = remove[i];
+                voicePeers.Remove(id);
+                SteamPeer peer;
+                if (peers.TryGetValue(id, out peer) && peer != null)
+                {
+                    peer.Close();
+                }
+            }
+            if (ids != null)
+            {
+                for (int i = 0; i < ids.Count; i++)
+                {
+                    EnsureVoicePeer(ids[i]);
+                }
+            }
+        }
+
+        internal static SteamPeer[] GetVoicePeers()
+        {
+            List<SteamPeer> list = new List<SteamPeer>();
+            foreach (ulong id in voicePeers)
+            {
+                SteamPeer peer;
+                if (peers.TryGetValue(id, out peer) && peer != null && peer.Alive)
+                {
+                    list.Add(peer);
+                }
+            }
+            return list.ToArray();
+        }
+
+        internal static void ClearVoicePeers()
+        {
+            voicePeers.Clear();
         }
 
         internal static bool Send(ulong remote, byte[] frame)
@@ -353,6 +426,12 @@ namespace DummyWar.Multiplayer
                 else
                 {
                     peers.TryGetValue(remote, out peer);
+                    if (peer == null && voicePeers.Contains(remote))
+                    {
+                        SteamNative.SteamAPI_ISteamNetworking_AcceptP2PSessionWithUser(networkingInterface, remote);
+                        peer = new SteamPeer(remote);
+                        peers[remote] = peer;
+                    }
                 }
                 if (peer != null)
                 {
@@ -369,6 +448,7 @@ namespace DummyWar.Multiplayer
         {
             hostMode = false;
             accepted = null;
+            voicePeers.Clear();
             foreach (SteamPeer peer in peers.Values)
             {
                 peer.Close();
@@ -384,6 +464,7 @@ namespace DummyWar.Multiplayer
             }
             hostMode = false;
             accepted = null;
+            voicePeers.Clear();
             peers.Clear();
             try
             {
