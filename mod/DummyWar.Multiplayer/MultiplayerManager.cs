@@ -316,6 +316,7 @@ namespace DummyWar.Multiplayer
         {
             DrainActions();
             SteamTransport.Pump();
+            UpdateChecker.Tick();
             if (UseSteam)
             {
                 SteamLobby.Tick();

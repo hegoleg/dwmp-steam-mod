@@ -93,6 +93,28 @@ namespace DummyWar.Multiplayer
         public static extern IntPtr SteamAPI_SteamUtils_v010();
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern IntPtr SteamAPI_SteamHTTP_v003();
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint SteamAPI_ISteamHTTP_CreateHTTPRequest(IntPtr self, int method, IntPtr url);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool SteamAPI_ISteamHTTP_SendHTTPRequest(IntPtr self, uint request, out ulong call);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool SteamAPI_ISteamHTTP_GetHTTPResponseBodySize(IntPtr self, uint request, out uint size);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool SteamAPI_ISteamHTTP_GetHTTPResponseBodyData(IntPtr self, uint request, byte[] data, uint size);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool SteamAPI_ISteamHTTP_ReleaseHTTPRequest(IntPtr self, uint request);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         [return: MarshalAs(UnmanagedType.I1)]
         public static extern bool SteamAPI_ISteamUtils_IsAPICallCompleted(
             IntPtr self, ulong apiCall, out byte failed);
