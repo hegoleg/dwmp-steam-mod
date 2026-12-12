@@ -9,7 +9,7 @@ namespace DummyWar.Multiplayer
 {
     internal static class Plugin
     {
-        public const string PluginVersion = "0.9.11";
+        public const string PluginVersion = "0.9.12";
 
         public static int Port = 47821;
         public static string PlayerName = "Player";
@@ -49,10 +49,12 @@ namespace DummyWar.Multiplayer
         public static bool CheckUpdates = true;
 
         private static readonly object logLock = new object();
+        private const long MaxLogBytes = 8L * 1024 * 1024;
         private static string baseDir;
         private static string logPath;
         private static StreamWriter logWriter;
         private static int logPending;
+        private static long logBytes;
 
         public static string BaseDir
         {
@@ -233,22 +235,82 @@ namespace DummyWar.Multiplayer
                     }
                     if (logWriter == null)
                     {
-                        logWriter = new StreamWriter(logPath, true);
-                        logWriter.AutoFlush = false;
+                        OpenLogWriter();
                     }
-                    logWriter.WriteLine(DateTime.Now.ToString("HH:mm:ss.fff") + " " + text);
-                    // Opening the file for every line caused frame hitches with
-                    // Verbose=True (60 input packets per second). Keep the
-                    // writer open and flush in small batches instead.
+                    string line = DateTime.Now.ToString("HH:mm:ss.fff") + " " + text;
+                    logWriter.WriteLine(line);
+                    // Keep the writer buffered as before; this only tracks the
+                    // approximate on-disk size so a long session cannot grow
+                    // dwmp.log without bound.
+                    logBytes += Encoding.UTF8.GetByteCount(line) + 2;
                     if (++logPending >= 16)
                     {
                         logWriter.Flush();
                         logPending = 0;
                     }
+                    if (logBytes >= MaxLogBytes)
+                    {
+                        RotateLog();
+                    }
                 }
             }
             catch
             {
+            }
+        }
+
+        private static void OpenLogWriter()
+        {
+            logWriter = new StreamWriter(logPath, true);
+            logWriter.AutoFlush = false;
+            logBytes = 0;
+            try
+            {
+                using (FileStream stream = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    logBytes = stream.Length;
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private static void RotateLog()
+        {
+            try
+            {
+                logWriter.Flush();
+                logWriter.Dispose();
+            }
+            catch
+            {
+            }
+            logWriter = null;
+            logPending = 0;
+            logBytes = 0;
+            // The game's stripped mscorlib has no File.Move, so truncate the
+            // log instead of keeping one rotated generation.
+            bool deleted = false;
+            try
+            {
+                File.Delete(logPath);
+                deleted = true;
+            }
+            catch
+            {
+            }
+            if (!deleted)
+            {
+                try
+                {
+                    using (new FileStream(logPath, FileMode.Create, FileAccess.Write, FileShare.Read))
+                    {
+                    }
+                }
+                catch
+                {
+                }
             }
         }
     }

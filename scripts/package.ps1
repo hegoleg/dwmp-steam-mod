@@ -6,7 +6,7 @@
     [Parameter(Mandatory = $true)]
     [string]$SteamApi64,
     [string]$Configuration = "Release",
-    [string]$Version = "0.9.11",
+    [string]$Version = "0.9.12",
     [string]$OutDir = ""
 )
 
@@ -18,6 +18,7 @@ if (-not $OutDir) {
 }
 
 & (Join-Path $PSScriptRoot "build.ps1") -GameDir $GameDir -Configuration $Configuration
+& (Join-Path $PSScriptRoot "build-updater.ps1")
 
 $built = Join-Path $root "mod\DummyWar.Multiplayer\bin\$Configuration\net472\DummyWar.Multiplayer.dll"
 if (-not (Test-Path $built)) {
@@ -45,6 +46,8 @@ Copy-Item (Join-Path $root "PERMISSION.md") $stage -Force
 Copy-Item (Join-Path $root "THIRD_PARTY_NOTICES.md") $stage -Force
 Copy-Item (Join-Path $root "docs\STEAM.md") $stage -Force
 Copy-Item (Join-Path $root "packaging\START_HERE_RU.txt") $stage -Force
+Copy-Item (Join-Path $root "packaging\README_UPDATER_RU.txt") $stage -Force
+Copy-Item (Join-Path $root "dist\DWMP-Updater.exe") $stage -Force
 
 # Checksums for the recipient.
 $sums = foreach ($file in (Get-ChildItem $stage -File | Sort-Object Name)) {

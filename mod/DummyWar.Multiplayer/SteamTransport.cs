@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 namespace DummyWar.Multiplayer
 {
@@ -16,7 +17,12 @@ namespace DummyWar.Multiplayer
         private readonly ulong remoteId;
         private readonly ConcurrentQueue<NetMessage> inbox = new ConcurrentQueue<NetMessage>();
         private readonly ConcurrentQueue<Outgoing> outbox = new ConcurrentQueue<Outgoing>();
+        private readonly SnapshotReassembler snapshotAssembler = new SnapshotReassembler();
         private volatile bool alive = true;
+        // The game's stripped mscorlib only has Interlocked.Increment(ref int).
+        // The wire value is still a wrapping uint sequence number.
+        private int snapshotSequence;
+        private bool oversizeSnapshotWarned;
 
         private struct Outgoing
         {
@@ -45,6 +51,58 @@ namespace DummyWar.Multiplayer
             {
                 return false;
             }
+            if (type == MsgType.Snapshot)
+            {
+                return SendSnapshot(payload, length);
+            }
+            return EnqueueFrame(type, payload, length, IsUnreliable(type));
+        }
+
+        /// <summary>
+        /// Snapshots are several KB, while Steam's legacy P2P unreliable
+        /// packets are limited to 1200 bytes. Split them into small unreliable
+        /// no-delay chunks so one lost packet only costs one snapshot instead
+        /// of head-of-line blocking every later reliable message.
+        /// A 5-byte frame header + 8-byte chunk header + 1000 bytes of data is
+        /// 1013 bytes, safely below the Steam limit.
+        /// </summary>
+        private bool SendSnapshot(byte[] payload, int length)
+        {
+            int total = SnapshotChunker.CountChunks(length);
+            if (total > SnapshotChunker.MaxChunks)
+            {
+                if (!oversizeSnapshotWarned)
+                {
+                    oversizeSnapshotWarned = true;
+                    Plugin.Warn("Snapshot payload of " + length
+                        + " bytes exceeds the Steam chunk limit and was dropped.");
+                }
+                return false;
+            }
+
+            uint sequence = unchecked((uint)Interlocked.Increment(ref snapshotSequence));
+            List<byte[]> chunks = SnapshotChunker.Split(payload, sequence);
+            for (int i = 0; i < chunks.Count; i++)
+            {
+                byte[] chunk = chunks[i];
+                if (!EnqueueFrame(MsgType.SnapshotChunk, chunk, chunk.Length, false))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private bool EnqueueFrame(MsgType type, byte[] payload, int length, bool reliable)
+        {
+            if (length < 0 || length > 16 * 1024 * 1024)
+            {
+                return false;
+            }
+            if (length > 0 && payload == null)
+            {
+                return false;
+            }
             byte[] frame = new byte[5 + length];
             frame[0] = (byte)length;
             frame[1] = (byte)(length >> 8);
@@ -55,17 +113,18 @@ namespace DummyWar.Multiplayer
             {
                 Buffer.BlockCopy(payload, 0, frame, 5, length);
             }
-            // Steam's legacy P2P unreliable packets are limited to 1200 bytes.
-            // Snapshots are several KB, so they must use the reliable channel
-            // (Steam fragments and reassembles them). Input, voice and ping are
-            // small and stay unreliable so a lost packet never blocks them.
-            bool reliable = type != MsgType.Voice &&
-                type != MsgType.Ping &&
-                type != MsgType.Pong &&
-                type != MsgType.ClientInput &&
-                type != MsgType.DroneInput;
             outbox.Enqueue(new Outgoing { Frame = frame, Reliable = reliable });
             return true;
+        }
+
+        private static bool IsUnreliable(MsgType type)
+        {
+            return type == MsgType.Voice ||
+                type == MsgType.Ping ||
+                type == MsgType.Pong ||
+                type == MsgType.ClientInput ||
+                type == MsgType.DroneInput ||
+                type == MsgType.SnapshotChunk;
         }
 
         public bool Send(MsgType type, Action<BinaryWriter> writer)
@@ -96,12 +155,22 @@ namespace DummyWar.Multiplayer
             {
                 return;
             }
+            MsgType type = (MsgType)data[4];
+            if (type == MsgType.SnapshotChunk)
+            {
+                byte[] snapshot;
+                if (snapshotAssembler.TryAdd(data, 5, payloadLength, Environment.TickCount, out snapshot))
+                {
+                    inbox.Enqueue(new NetMessage { Type = MsgType.Snapshot, Payload = snapshot });
+                }
+                return;
+            }
             byte[] payload = new byte[payloadLength];
             if (payloadLength > 0)
             {
                 Buffer.BlockCopy(data, 5, payload, 0, payloadLength);
             }
-            inbox.Enqueue(new NetMessage { Type = (MsgType)data[4], Payload = payload });
+            inbox.Enqueue(new NetMessage { Type = type, Payload = payload });
         }
 
         internal void Flush()
@@ -110,7 +179,12 @@ namespace DummyWar.Multiplayer
             {
                 return;
             }
-            for (int i = 0; i < 64; i++)
+            // Drop abandoned partial snapshots even if no further chunks arrive.
+            snapshotAssembler.Expire(Environment.TickCount);
+            // 128 frames leaves headroom for ~11 chunk frames per snapshot at
+            // 20 Hz. The outbox is FIFO, so chunks queued after control
+            // messages never overtake them.
+            for (int i = 0; i < 128; i++)
             {
                 Outgoing outgoing;
                 if (!outbox.TryDequeue(out outgoing))
@@ -119,6 +193,9 @@ namespace DummyWar.Multiplayer
                 }
                 if (!SteamTransport.Send(remoteId, outgoing.Frame, outgoing.Reliable))
                 {
+                    // Only this chunk is requeued; its siblings may already be
+                    // in flight and retrying the whole snapshot would multiply
+                    // traffic on an unreliable channel.
                     outbox.Enqueue(outgoing);
                     return;
                 }
@@ -133,6 +210,11 @@ namespace DummyWar.Multiplayer
             }
             Flush();
             alive = false;
+            Outgoing ignored;
+            while (outbox.TryDequeue(out ignored))
+            {
+            }
+            snapshotAssembler.Clear();
             SteamTransport.Unregister(this);
             SteamTransport.CloseSession(remoteId);
         }
@@ -322,7 +404,8 @@ namespace DummyWar.Multiplayer
                 return false;
             }
             // 2 = k_EP2PSendReliable, 1 = k_EP2PSendUnreliableNoDelay.
-            // Voice, snapshots and input want low latency, not retransmits.
+            // Voice, snapshot chunks and input are small and want low latency,
+            // not retransmits; reliable messages keep their ordering guarantee.
             return SteamNative.SteamAPI_ISteamNetworking_SendP2PPacket(
                 networkingInterface, remote, frame, (uint)frame.Length,
                 reliable ? 2 : 1, 0);

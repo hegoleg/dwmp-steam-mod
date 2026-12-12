@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>SnapshotChunkerTest</AssemblyName>
+    <RootNamespace>SnapshotChunkerTest</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\mod\DummyWar.Multiplayer\SnapshotChunker.cs" Link="SnapshotChunker.cs" />
+  </ItemGroup>
+</Project>

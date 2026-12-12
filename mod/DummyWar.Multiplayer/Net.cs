@@ -58,7 +58,8 @@ namespace DummyWar.Multiplayer
         RespawnConfig = 45,
         VoicePeers = 46,
         GiveUp = 47,
-        Resync = 48
+        Resync = 48,
+        SnapshotChunk = 49
     }
 
     internal struct NetMessage

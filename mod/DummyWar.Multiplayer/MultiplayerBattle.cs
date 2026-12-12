@@ -38,6 +38,30 @@ namespace DummyWar.Multiplayer
         private int lastFightHostSide;
         private int lastFightMode;
 
+        // Reused snapshot scratch buffers. The wire payload itself is still copied
+        // once per snapshot because the transport keeps the byte[] until its send
+        // thread has written it; everything else here is allocation-free per tick.
+        private MemoryStream snapshotStream;
+        private BinaryWriter snapshotWriter;
+        private MemoryStream objectBlockStream;
+        private BinaryWriter objectBlockWriter;
+        // Start/length of each successfully serialized unit/vehicle block in
+        // objectBlockStream. A failed object's partial bytes are abandoned and
+        // overwritten by the next object; only these ranges are copied out.
+        private int[] blockStarts = new int[128];
+        private int[] blockLengths = new int[128];
+        private readonly List<CombatBrain> snapshotBrains = new List<CombatBrain>(64);
+        private readonly List<Vehicle> snapshotVehicles = new List<Vehicle>(16);
+
+        // Client-side receive pools. UnitState is safe to refill in place because
+        // ReplicaUnit copies part poses; only HostArmPose is retained, and it is
+        // intentionally updated in place to the newest snapshot.
+        private readonly List<UnitState> snapshotStates = new List<UnitState>(64);
+        private readonly List<VehicleState> snapshotCars = new List<VehicleState>(16);
+        private readonly Dictionary<int, UnitState> unitStatePool = new Dictionary<int, UnitState>(64);
+        private byte[] weaponIdBytes = new byte[128];
+        private char[] weaponIdChars = new char[128];
+
         internal void PollGameTransitions()
         {
             if ((!IsHost && !IsClient) || Editor == null || Director == null)
@@ -1943,6 +1967,11 @@ namespace DummyWar.Multiplayer
             float now = Time.unscaledTime;
             if (now < NextSnapshotAt) return;
             float interval = 1f / Mathf.Clamp(Plugin.SnapshotHz, 5, 30);
+            // Called once from LateUpdate, so there is at most one snapshot per
+            // frame and no catch-up loop. After a frame hitch the deadline is
+            // now + interval/2 instead of NextSnapshotAt + interval, which would
+            // otherwise queue a burst of back-to-back snapshots until the host
+            // caught up with the missed ticks.
             NextSnapshotAt = Mathf.Max(NextSnapshotAt + interval, now + interval * 0.5f);
             SendDescriptorsAndSnapshot();
         }
@@ -2579,133 +2608,101 @@ namespace DummyWar.Multiplayer
                 }
             }
 
-            byte[] snapshotBytes = null;
-            using (MemoryStream ms = new MemoryStream(64 * 1024))
+            EnsureSnapshotBuffers();
+
+            // Collect live objects into reusable lists. Objects that disappear
+            // between EnsureBrainIds and here are simply omitted.
+            snapshotBrains.Clear();
+            for (int i = 0; i < CombatBrain.All.Count; i++)
             {
-                using (BinaryWriter w = new BinaryWriter(ms, Encoding.UTF8))
+                CombatBrain b = CombatBrain.All[i];
+                if (b && b.Body && b.Body.Body)
                 {
-                    List<CombatBrain> brains = new List<CombatBrain>();
-                    for (int i = 0; i < CombatBrain.All.Count; i++)
-                    {
-                        CombatBrain b = CombatBrain.All[i];
-                        if (b && b.Body && b.Body.Body)
-                        {
-                            brains.Add(b);
-                        }
-                    }
-                    w.Write(Time.unscaledTime);
-                    w.Write(1f / Mathf.Clamp(Plugin.SnapshotHz, 5, 30));
-
-                    // Serialize each object into its own buffer. On a busy map a
-                    // single destroyed/odd object must not abort the whole
-                    // snapshot and leave every client stuck at "synchronizing".
-                    List<byte[]> unitBlocks = new List<byte[]>(brains.Count);
-                    for (int i = 0; i < brains.Count; i++)
-                    {
-                        try
-                        {
-                            using (MemoryStream us = new MemoryStream(2048))
-                            using (BinaryWriter uw = new BinaryWriter(us, Encoding.UTF8))
-                            {
-                                WriteUnitState(uw, brains[i]);
-                                uw.Flush();
-                                unitBlocks.Add(us.ToArray());
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            Plugin.Error("Unit snapshot " + brains[i].name + " failed: " + ex);
-                        }
-                    }
-                    w.Write(unitBlocks.Count);
-                    for (int i = 0; i < unitBlocks.Count; i++)
-                    {
-                        w.Write(unitBlocks[i]);
-                    }
-
-                    List<Vehicle> cars = new List<Vehicle>();
-                    for (int i = 0; i < Vehicle.All.Count; i++)
-                    {
-                        Vehicle v = Vehicle.All[i];
-                        if (v && GetVehicleId(v) > 0)
-                        {
-                            cars.Add(v);
-                        }
-                    }
-                    List<byte[]> carBlocks = new List<byte[]>(cars.Count);
-                    for (int i = 0; i < cars.Count; i++)
-                    {
-                        Vehicle v = cars[i];
-                        try
-                        {
-                            using (MemoryStream vs = new MemoryStream(1024))
-                            using (BinaryWriter vw = new BinaryWriter(vs, Encoding.UTF8))
-                            {
-                                vw.Write(GetVehicleId(v));
-                                Wire.WriteVector3(vw, v.transform.position);
-                                Wire.WriteQuaternion(vw, v.transform.rotation);
-                                Wire.WriteVector3(vw, v.Body ? v.Body.velocity : Vector3.zero);
-                                vw.Write(v.Wrecked);
-                                GunMount gun = v.Gun;
-                                bool hasGun = gun != null;
-                                vw.Write(hasGun);
-                                if (hasGun)
-                                {
-                                    vw.Write(gun.Yaw);
-                                    vw.Write(gun.Pitch);
-                                    vw.Write(gun.Kick);
-                                }
-                                Transform[] wheels = GameAccess.GetWheels(v);
-                                int wheelCount = Mathf.Min(255, wheels.Length);
-                                vw.Write((byte)wheelCount);
-                                for (int k = 0; k < wheelCount; k++)
-                                {
-                                    Transform wheel = wheels[k];
-                                    Wire.WriteVector3(vw, wheel ? wheel.localPosition : Vector3.zero);
-                                    Wire.WriteQuaternion(vw, wheel ? wheel.localRotation : Quaternion.identity);
-                                }
-                                Transform steering = GameAccess.GetSteering(v);
-                                vw.Write(steering != null);
-                                if (steering != null)
-                                {
-                                    Wire.WriteQuaternion(vw, steering.localRotation);
-                                }
-                                vw.Flush();
-                                carBlocks.Add(vs.ToArray());
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            Plugin.Error("Vehicle snapshot failed: " + ex);
-                        }
-                    }
-                    w.Write(carBlocks.Count);
-                    for (int i = 0; i < carBlocks.Count; i++)
-                    {
-                        w.Write(carBlocks[i]);
-                    }
-
-                    byte[] worldBytes;
-                    try
-                    {
-                        using (MemoryStream ws = new MemoryStream(4096))
-                        using (BinaryWriter ww = new BinaryWriter(ws, Encoding.UTF8))
-                        {
-                            WriteWorldObjects(ww);
-                            ww.Flush();
-                            worldBytes = ws.ToArray();
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Plugin.Error("World object snapshot failed: " + ex);
-                        worldBytes = new byte[4]; // zero world objects
-                    }
-                    w.Write(worldBytes);
+                    snapshotBrains.Add(b);
                 }
-                snapshotBytes = ms.ToArray();
-                Send(MsgType.Snapshot, snapshotBytes);
             }
+            snapshotVehicles.Clear();
+            for (int i = 0; i < Vehicle.All.Count; i++)
+            {
+                Vehicle v = Vehicle.All[i];
+                if (v && GetVehicleId(v) > 0)
+                {
+                    snapshotVehicles.Add(v);
+                }
+            }
+
+            snapshotStream.Position = 0;
+            BinaryWriter w = snapshotWriter;
+            w.Write(Time.unscaledTime);
+            w.Write(1f / Mathf.Clamp(Plugin.SnapshotHz, 5, 30));
+
+            // Keep the per-object isolation from 0.9.10, but serialize into one
+            // reusable block buffer. A failing object's partial bytes are
+            // abandoned and overwritten by the next object; only successful
+            // ranges are copied out, so the wire layout stays identical.
+            BeginObjectBlock();
+            int unitCount = 0;
+            for (int i = 0; i < snapshotBrains.Count; i++)
+            {
+                int start = (int)objectBlockStream.Position;
+                try
+                {
+                    WriteUnitState(objectBlockWriter, snapshotBrains[i]);
+                    RecordObjectBlock(unitCount++, start);
+                }
+                catch (Exception ex)
+                {
+                    objectBlockWriter.Flush();
+                    objectBlockStream.Position = start;
+                    Plugin.Error("Unit snapshot " + snapshotBrains[i].name + " failed: " + ex);
+                }
+            }
+            WriteObjectBlock(w, unitCount);
+
+            BeginObjectBlock();
+            int vehicleCount = 0;
+            for (int i = 0; i < snapshotVehicles.Count; i++)
+            {
+                int start = (int)objectBlockStream.Position;
+                try
+                {
+                    WriteVehicleState(objectBlockWriter, snapshotVehicles[i]);
+                    RecordObjectBlock(vehicleCount++, start);
+                }
+                catch (Exception ex)
+                {
+                    objectBlockWriter.Flush();
+                    objectBlockStream.Position = start;
+                    Plugin.Error("Vehicle snapshot failed: " + ex);
+                }
+            }
+            WriteObjectBlock(w, vehicleCount);
+
+            // The world block is raw (no outer length prefix). Isolate it the
+            // same way as before so a broken world object cannot corrupt the
+            // rest of the snapshot; the fallback payload is a zero count.
+            objectBlockStream.Position = 0;
+            try
+            {
+                WriteWorldObjects(objectBlockWriter);
+                objectBlockWriter.Flush();
+                w.Write(objectBlockStream.GetBuffer(), 0, (int)objectBlockStream.Position);
+            }
+            catch (Exception ex)
+            {
+                objectBlockStream.Position = 0;
+                objectBlockWriter.Flush();
+                w.Write(0); // zero world objects
+                Plugin.Error("World object snapshot failed: " + ex);
+            }
+
+            w.Flush();
+            // The transport owns the byte[] until its send thread writes it, so
+            // this one exact-size copy per tick cannot be pooled safely here.
+            int length = (int)snapshotStream.Position;
+            byte[] snapshotBytes = new byte[length];
+            Buffer.BlockCopy(snapshotStream.GetBuffer(), 0, snapshotBytes, 0, length);
+            Send(MsgType.Snapshot, snapshotBytes);
             SendKillEvents();
             SnapshotCount++;
             LastSnapshotAt = Time.unscaledTime;
@@ -2719,7 +2716,84 @@ namespace DummyWar.Multiplayer
             }
             if (Plugin.Verbose && SnapshotCount % 100 == 0)
             {
-                Plugin.Info("Snapshots sent: " + SnapshotCount + ", units " + BrainsById.Count + ", bytes " + (snapshotBytes != null ? snapshotBytes.Length : 0));
+                Plugin.Info("Snapshots sent: " + SnapshotCount + ", units " + BrainsById.Count + ", bytes " + snapshotBytes.Length);
+            }
+        }
+
+        private void EnsureSnapshotBuffers()
+        {
+            if (snapshotStream != null)
+            {
+                return;
+            }
+            snapshotStream = new MemoryStream(64 * 1024);
+            snapshotWriter = new BinaryWriter(snapshotStream, Encoding.UTF8, true);
+            objectBlockStream = new MemoryStream(8 * 1024);
+            objectBlockWriter = new BinaryWriter(objectBlockStream, Encoding.UTF8, true);
+        }
+
+        private void BeginObjectBlock()
+        {
+            objectBlockStream.Position = 0;
+        }
+
+        private void RecordObjectBlock(int index, int start)
+        {
+            // BinaryWriter writes primitives straight to the stream, but flush
+            // before measuring so an encoder buffer can never leave bytes out
+            // of the recorded range.
+            objectBlockWriter.Flush();
+            if (index >= blockStarts.Length)
+            {
+                int size = blockStarts.Length * 2;
+                Array.Resize(ref blockStarts, size);
+                Array.Resize(ref blockLengths, size);
+            }
+            blockStarts[index] = start;
+            blockLengths[index] = (int)objectBlockStream.Position - start;
+        }
+
+        private void WriteObjectBlock(BinaryWriter destination, int count)
+        {
+            objectBlockWriter.Flush();
+            destination.Write(count);
+            byte[] buffer = objectBlockStream.GetBuffer();
+            for (int i = 0; i < count; i++)
+            {
+                destination.Write(buffer, blockStarts[i], blockLengths[i]);
+            }
+        }
+
+        private void WriteVehicleState(BinaryWriter vw, Vehicle v)
+        {
+            vw.Write(GetVehicleId(v));
+            Wire.WriteVector3(vw, v.transform.position);
+            Wire.WriteQuaternion(vw, v.transform.rotation);
+            Wire.WriteVector3(vw, v.Body ? v.Body.velocity : Vector3.zero);
+            vw.Write(v.Wrecked);
+            GunMount gun = v.Gun;
+            bool hasGun = gun != null;
+            vw.Write(hasGun);
+            if (hasGun)
+            {
+                vw.Write(gun.Yaw);
+                vw.Write(gun.Pitch);
+                vw.Write(gun.Kick);
+            }
+            Transform[] wheels = GameAccess.GetWheels(v);
+            int wheelCount = Mathf.Min(255, wheels.Length);
+            vw.Write((byte)wheelCount);
+            for (int k = 0; k < wheelCount; k++)
+            {
+                Transform wheel = wheels[k];
+                Wire.WriteVector3(vw, wheel ? wheel.localPosition : Vector3.zero);
+                Wire.WriteQuaternion(vw, wheel ? wheel.localRotation : Quaternion.identity);
+            }
+            Transform steering = GameAccess.GetSteering(v);
+            vw.Write(steering != null);
+            if (steering != null)
+            {
+                Wire.WriteQuaternion(vw, steering.localRotation);
             }
         }
 
@@ -2901,10 +2975,12 @@ namespace DummyWar.Multiplayer
                 }
             }
             WriteHostArmPose(w, body, brain == Director.Possessed && held && held.Held);
-            CarriedRifle[] slots = RifleSlots(brain);
             for (int i = 0; i < 4; i++)
             {
-                CarriedRifle rifle = slots[i];
+                CarriedRifle rifle = i == 0 ? brain.Primary
+                    : i == 1 ? brain.Sidearm
+                    : i == 2 ? brain.Shotgun
+                    : brain.Launcher;
                 bool has = rifle != null && rifle.gameObject != null;
                 w.Write(has);
                 if (has)
@@ -2931,25 +3007,98 @@ namespace DummyWar.Multiplayer
             }
         }
 
-        private static PartState[] ReadHostArmPose(BinaryReader reader)
+        private string ReadWeaponId(BinaryReader r, string cached)
         {
-            if (!reader.ReadBoolean()) return null;
-            var pose = new PartState[ReplicaUnit.DrawnArmBoneCount];
-            for (int i = 0; i < pose.Length; i++)
+            int length = Read7BitEncodedInt(r);
+            if (length < 0 || length > 4096)
             {
-                if (!reader.ReadBoolean()) continue;
-                pose[i] = new PartState
-                {
-                    Position = Wire.ReadVector3(reader),
-                    Rotation = Wire.ReadQuaternion(reader)
-                };
+                throw new IOException("Invalid weapon id length");
             }
-            return pose;
+            if (length == 0)
+            {
+                return cached != null && cached.Length == 0 ? cached : string.Empty;
+            }
+            if (weaponIdBytes.Length < length)
+            {
+                weaponIdBytes = new byte[length];
+                weaponIdChars = new char[length];
+            }
+            int offset = 0;
+            while (offset < length)
+            {
+                int read = r.Read(weaponIdBytes, offset, length - offset);
+                if (read <= 0)
+                {
+                    throw new EndOfStreamException();
+                }
+                offset += read;
+            }
+            int charCount = Encoding.UTF8.GetChars(weaponIdBytes, 0, length, weaponIdChars, 0);
+            if (cached != null && cached.Length == charCount)
+            {
+                bool same = true;
+                for (int i = 0; i < charCount; i++)
+                {
+                    if (cached[i] != weaponIdChars[i])
+                    {
+                        same = false;
+                        break;
+                    }
+                }
+                if (same)
+                {
+                    return cached;
+                }
+            }
+            return new string(weaponIdChars, 0, charCount);
         }
 
-        private static CarriedRifle[] RifleSlots(CombatBrain brain)
+        // BinaryReader.ReadString's 7-bit byte-length prefix, without the
+        // per-call string allocation.
+        private static int Read7BitEncodedInt(BinaryReader r)
         {
-            return new[] { brain.Primary, brain.Sidearm, brain.Shotgun, brain.Launcher };
+            uint result = 0;
+            for (int shift = 0; shift < 35; shift += 7)
+            {
+                byte b = r.ReadByte();
+                result |= (uint)(b & 0x7F) << shift;
+                if ((b & 0x80) == 0)
+                {
+                    return (int)result;
+                }
+            }
+            throw new IOException("Invalid string length");
+        }
+
+        private static void ReadHostArmPose(BinaryReader reader, UnitState state)
+        {
+            if (!reader.ReadBoolean())
+            {
+                state.HostArmPose = null;
+                return;
+            }
+            PartState[] pose = state.HostArmPose;
+            if (pose == null || pose.Length != ReplicaUnit.DrawnArmBoneCount)
+            {
+                pose = new PartState[ReplicaUnit.DrawnArmBoneCount];
+                state.HostArmPose = pose;
+            }
+            for (int i = 0; i < pose.Length; i++)
+            {
+                if (!reader.ReadBoolean())
+                {
+                    pose[i] = null;
+                    continue;
+                }
+                PartState part = pose[i];
+                if (part == null)
+                {
+                    part = new PartState();
+                    pose[i] = part;
+                }
+                part.Position = Wire.ReadVector3(reader);
+                part.Rotation = Wire.ReadQuaternion(reader);
+            }
         }
 
         private static int SlotOf(CombatBrain brain, CarriedRifle rifle)
@@ -2980,19 +3129,31 @@ namespace DummyWar.Multiplayer
             lastSnapshotTime = capturedAt;
             int unitCount = r.ReadInt32();
             if (unitCount < 0 || unitCount > 4096) throw new IOException("Invalid snapshot unit count");
-            List<UnitState> states = new List<UnitState>(unitCount);
+            List<UnitState> states = snapshotStates;
+            states.Clear();
+            if (states.Capacity < unitCount)
+            {
+                states.Capacity = unitCount;
+            }
             for (int i = 0; i < unitCount; i++)
             {
-                UnitState s = new UnitState
+                int id = r.ReadInt32();
+                UnitState s;
+                if (!unitStatePool.TryGetValue(id, out s))
                 {
-                    Id = r.ReadInt32(),
-                    Dead = r.ReadBoolean(),
-                    ClientControlled = r.ReadBoolean(),
-                    Alive = r.ReadBoolean(),
-                    Downed = r.ReadBoolean(),
-                    Phase = (ActiveRagdollPhase)r.ReadByte(),
-                    Health = r.ReadSingle()
-                };
+                    s = new UnitState();
+                    unitStatePool[id] = s;
+                }
+                s.Id = id;
+                s.Dead = r.ReadBoolean();
+                s.ClientControlled = r.ReadBoolean();
+                s.Alive = r.ReadBoolean();
+                s.Downed = r.ReadBoolean();
+                s.Phase = (ActiveRagdollPhase)r.ReadByte();
+                s.Health = r.ReadSingle();
+                // Wounds are still a fresh array per snapshot: ReplicaWounds
+                // keeps the previous array for change detection.
+                s.Wounds = Array.Empty<SyncWound>();
                 ReadWoundSnapshot(r, s);
                 s.Treatment = TreatmentState.Read(r);
                 s.VehicleId = r.ReadInt32();
@@ -3006,35 +3167,57 @@ namespace DummyWar.Multiplayer
                 s.Rockets = r.ReadInt32();
                 s.Grenades = r.ReadInt32();
                 int parts = r.ReadByte();
+                List<PartState> partList = s.Parts;
                 for (int p = 0; p < parts; p++)
                 {
-                    s.Parts.Add(new PartState
+                    PartState part = p < partList.Count ? partList[p] : null;
+                    if (part == null)
                     {
-                        Position = Wire.ReadVector3(r),
-                        Rotation = Wire.ReadQuaternion(r)
-                    });
+                        part = new PartState();
+                        if (p < partList.Count) partList[p] = part;
+                        else partList.Add(part);
+                    }
+                    part.Position = Wire.ReadVector3(r);
+                    part.Rotation = Wire.ReadQuaternion(r);
                 }
-                s.HostArmPose = ReadHostArmPose(r);
+                if (partList.Count > parts)
+                {
+                    partList.RemoveRange(parts, partList.Count - parts);
+                }
+                ReadHostArmPose(r, s);
                 for (int slot = 0; slot < 4; slot++)
                 {
                     bool has = r.ReadBoolean();
                     s.HasRifle[slot] = has;
                     if (has)
                     {
-                        s.WeaponIds[slot] = Wire.ReadString(r);
+                        // Weapon ids rarely change; compare into the existing
+                        // string and only allocate a new one when it differs.
+                        s.WeaponIds[slot] = ReadWeaponId(r, s.WeaponIds[slot]);
                         s.WeaponFlags[slot] = r.ReadByte();
-                        s.Rifles[slot] = new PartState
+                        PartState rifle = s.Rifles[slot];
+                        if (rifle == null)
                         {
-                            Position = Wire.ReadVector3(r),
-                            Rotation = Wire.ReadQuaternion(r)
-                        };
+                            rifle = new PartState();
+                            s.Rifles[slot] = rifle;
+                        }
+                        rifle.Position = Wire.ReadVector3(r);
+                        rifle.Rotation = Wire.ReadQuaternion(r);
                     }
                 }
                 states.Add(s);
             }
             int vehicleCount = r.ReadInt32();
             if (vehicleCount < 0 || vehicleCount > 4096) throw new IOException("Invalid snapshot vehicle count");
-            List<VehicleState> cars = new List<VehicleState>(vehicleCount);
+            // ReplicaVehicle keeps every VehicleState in its interpolation
+            // sample buffer, so those objects must stay immutable per snapshot;
+            // only the list itself is reused.
+            List<VehicleState> cars = snapshotCars;
+            cars.Clear();
+            if (cars.Capacity < vehicleCount)
+            {
+                cars.Capacity = vehicleCount;
+            }
             for (int i = 0; i < vehicleCount; i++)
             {
                 VehicleState vstate = new VehicleState
@@ -3694,6 +3877,11 @@ namespace DummyWar.Multiplayer
             PendingVehicleDescs.Clear();
             SentUnitDescs.Clear();
             SentVehicleDescs.Clear();
+            snapshotStates.Clear();
+            snapshotCars.Clear();
+            snapshotBrains.Clear();
+            snapshotVehicles.Clear();
+            unitStatePool.Clear();
             LastClientSeq = 0;
             confirmedClientUnitId = -1;
             lastChosenSoldierId = -1;

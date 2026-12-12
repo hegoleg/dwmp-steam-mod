@@ -17,7 +17,30 @@ namespace DummyWar.Multiplayer
     internal sealed class ReplicaUnit : MonoBehaviour
     {
         public const int DrawnArmBoneCount = 6;
+
+        // Target lead used until a snapshot cadence has been measured. Replicated
+        // parts otherwise extrapolate by the time since Apply plus half an interval.
+        public const float ExtrapolationSeconds = 0.05f;
+
         private const int RightDrawnHand = 5;
+        private const float MaxExtrapolationSeconds = 0.12f;
+        private const float MaxExtrapolationDistance = 1.5f;
+        private const float MaxExtrapolationSpeed = 8f;
+        private const float SnapDistance = 3f;
+        private const float LocalEaseSpeed = 30f;
+        private const float RemoteEaseSpeed = 19f;
+        private const float DeadEaseSpeed = 35f;
+        private const float VelocityBlend = 0.5f;
+        private const float StopVelocitySqr = 0.01f;
+        private const float MinVelocityElapsed = 0.005f;
+        private const float MaxVelocityElapsed = 0.35f;
+        private const float MinSnapshotInterval = 1f / 60f;
+        private const float MaxSnapshotInterval = 0.25f;
+        private const float SnapshotIntervalBlend = 0.2f;
+        private const float MaxRotationDelta = 120f;
+        private const float MaxRotationLead = 30f;
+        private const float RotationSnapAngle = 140f;
+
         public int NetId;
         public CombatBrain Brain;
         public bool LocalControl => localControl;
@@ -29,7 +52,12 @@ namespace DummyWar.Multiplayer
         private List<HitZone> parts = new List<HitZone>();
         private Vector3[] partPos = new Vector3[0];
         private Quaternion[] partRot = new Quaternion[0];
+        private Vector3[] partVelocity = new Vector3[0];
+        private Quaternion[] partRotationDelta = new Quaternion[0];
         private bool[] partSet = new bool[0];
+        private float lastApplyTime;
+        private float lastApplySpan;
+        private float snapshotInterval;
         private CarriedRifle[] rifles = new CarriedRifle[4];
         private Vector3[] riflePos = new Vector3[4];
         private Quaternion[] rifleRot = new Quaternion[4];
@@ -44,6 +72,8 @@ namespace DummyWar.Multiplayer
         private bool primed;
         private bool dead;
         private bool localControl;
+        private ActiveRagdollPhase lastPhase;
+        private bool phaseKnown;
         private ReplicaWounds wounds;
         private bool wasDowned;
         private int rightHandIndex = -1;
@@ -62,7 +92,16 @@ namespace DummyWar.Multiplayer
                 rightHandIndex = parts.IndexOf(body.Hands[1]);
             partPos = new Vector3[parts.Count];
             partRot = new Quaternion[parts.Count];
+            partVelocity = new Vector3[parts.Count];
+            partRotationDelta = new Quaternion[parts.Count];
+            for (int i = 0; i < partRotationDelta.Length; i++)
+                partRotationDelta[i] = Quaternion.identity;
             partSet = new bool[parts.Count];
+            lastApplyTime = Time.unscaledTime;
+            lastApplySpan = 0f;
+            snapshotInterval = 0f;
+            phaseKnown = false;
+            primed = false;
             Freeze();
             FreezeRifles();
             wounds = new ReplicaWounds(brain.Body, parts);
@@ -157,6 +196,7 @@ namespace DummyWar.Multiplayer
         public void SetLocalControl(bool on)
         {
             if (localControl == on) return;
+            ResetMotion();
             if (on)
             {
                 hostArmPose = null;
@@ -175,8 +215,16 @@ namespace DummyWar.Multiplayer
         {
             if (state == null || Brain == null) return;
 
+            float now = Time.unscaledTime;
+            float elapsed = Mathf.Max(0f, now - lastApplyTime);
+            lastApplyTime = now;
             bool changedPose = state.VehicleId != lastVehicleId || state.VehicleSeat != lastVehicleSeat ||
                 state.Downed != wasDowned || state.Dead != dead;
+            bool changedRideStage = state.RideStage != lastRideStage;
+            bool changedPhase = phaseKnown && state.Phase != lastPhase;
+            lastPhase = state.Phase;
+            phaseKnown = true;
+            if (changedPhase || changedRideStage) ResetMotion();
             PartState[] nextArmPose = localControl ? null : state.HostArmPose;
             if ((hostArmPose == null) != (nextArmPose == null))
                 Array.Clear(gripSet, 0, gripSet.Length);
@@ -196,13 +244,75 @@ namespace DummyWar.Multiplayer
             Brain.Rockets = state.Rockets;
             ApplyVehicleState(state);
 
+            bool stalled = primed && elapsed > MaxVelocityElapsed;
+            if (stalled) ResetMotion();
+            bool canMeasure = primed && !changedPose && !changedPhase && !changedRideStage && !stalled &&
+                elapsed >= MinVelocityElapsed;
+            if (canMeasure)
+            {
+                float sample = Mathf.Clamp(elapsed, MinSnapshotInterval, MaxSnapshotInterval);
+                snapshotInterval = snapshotInterval <= MinSnapshotInterval
+                    ? sample
+                    : Mathf.Lerp(snapshotInterval, sample, SnapshotIntervalBlend);
+                lastApplySpan = elapsed;
+            }
+
             int count = Mathf.Min(state.Parts.Count, parts.Count);
             for (int i = 0; i < count; i++)
             {
                 PartState part = state.Parts[i];
+                Vector3 previousPosition = partPos[i];
+                Quaternion previousRotation = partRot[i];
+                bool hadTarget = partSet[i];
                 partPos[i] = part.Position;
                 partRot[i] = part.Rotation;
                 partSet[i] = true;
+                if (!canMeasure || !hadTarget)
+                {
+                    // Changed pose/phase already reset motion. A duplicate Apply
+                    // in the same frame keeps the previous estimate instead.
+                    if (!hadTarget)
+                    {
+                        partVelocity[i] = Vector3.zero;
+                        partRotationDelta[i] = Quaternion.identity;
+                    }
+                    continue;
+                }
+                Vector3 step = part.Position - previousPosition;
+                if (step.sqrMagnitude > SnapDistance * SnapDistance)
+                {
+                    // Respawn or other discontinuity: let Update snap instead of
+                    // launching the part with a huge implied velocity.
+                    partVelocity[i] = Vector3.zero;
+                    partRotationDelta[i] = Quaternion.identity;
+                    continue;
+                }
+                // Snapshots are captured on the host's fixed cadence, while Apply
+                // runs on render frames. Quantize the arrival gap to whole
+                // snapshots so frame aliasing and jitter do not modulate speed.
+                float span = elapsed;
+                if (snapshotInterval > MinVelocityElapsed)
+                {
+                    int steps = Mathf.Max(1, Mathf.FloorToInt(elapsed / snapshotInterval + 0.25f));
+                    float cadence = steps * snapshotInterval;
+                    if (Mathf.Abs(cadence - elapsed) <= snapshotInterval * 0.75f)
+                        span = cadence;
+                }
+                Vector3 instant = step / Mathf.Max(MinVelocityElapsed, span);
+                if (instant.sqrMagnitude > MaxExtrapolationSpeed * MaxExtrapolationSpeed)
+                    instant = instant.normalized * MaxExtrapolationSpeed;
+                partVelocity[i] = instant.sqrMagnitude < StopVelocitySqr
+                    ? Vector3.zero
+                    : Vector3.Lerp(partVelocity[i], instant, VelocityBlend);
+                partRotationDelta[i] = Quaternion.Angle(previousRotation, part.Rotation) <= MaxRotationDelta
+                    ? part.Rotation * Quaternion.Inverse(previousRotation)
+                    : Quaternion.identity;
+            }
+            for (int i = count; i < parts.Count; i++)
+            {
+                // A part missing from this state must not keep dead reckoning.
+                partVelocity[i] = Vector3.zero;
+                partRotationDelta[i] = Quaternion.identity;
             }
 
             for (int slot = 0; slot < rifles.Length; slot++)
@@ -326,6 +436,18 @@ namespace DummyWar.Multiplayer
                 }
             }
             primed = true;
+            ResetMotion();
+        }
+
+        private void ResetMotion()
+        {
+            if (partVelocity != null) Array.Clear(partVelocity, 0, partVelocity.Length);
+            if (partRotationDelta != null)
+            {
+                for (int i = 0; i < partRotationDelta.Length; i++)
+                    partRotationDelta[i] = Quaternion.identity;
+            }
+            lastApplySpan = 0f;
         }
 
         private void Update()
@@ -340,8 +462,14 @@ namespace DummyWar.Multiplayer
                 return;
             }
             wounds?.Step(dt);
-            float speed = dead ? 35f : 22f;
+            float speed = dead ? DeadEaseSpeed : localControl ? LocalEaseSpeed : RemoteEaseSpeed;
             float a = 1f - Mathf.Exp(-dt * speed);
+            float elapsed = Mathf.Max(0f, Time.unscaledTime - lastApplyTime);
+            float lead = snapshotInterval > MinVelocityElapsed ? 0.5f * snapshotInterval : ExtrapolationSeconds;
+            float extrapolation = Mathf.Min(elapsed + lead, MaxExtrapolationSeconds);
+            float spinBlend = lastApplySpan > MinVelocityElapsed
+                ? Mathf.Max(0f, extrapolation / lastApplySpan)
+                : 0f;
             for (int i = 0; i < parts.Count; i++)
             {
                 HitZone part = parts[i];
@@ -358,15 +486,29 @@ namespace DummyWar.Multiplayer
                     riderVehicleReplica.FollowChassis(t, position, rotation, a);
                     continue;
                 }
-                if ((t.position - partPos[i]).sqrMagnitude > 25f || Quaternion.Angle(t.rotation, partRot[i]) > 140f)
+                Vector3 leadOffset = partVelocity[i] * extrapolation;
+                float leadSq = leadOffset.sqrMagnitude;
+                if (leadSq > MaxExtrapolationDistance * MaxExtrapolationDistance)
+                    leadOffset = leadOffset * (MaxExtrapolationDistance / Mathf.Sqrt(leadSq));
+                Vector3 desiredPosition = position + leadOffset;
+                Quaternion desiredRotation = rotation;
+                if (spinBlend > 0f)
                 {
-                    t.SetPositionAndRotation(partPos[i], partRot[i]);
+                    partRotationDelta[i].ToAngleAxis(out float spinAngle, out Vector3 spinAxis);
+                    float leadAngle = Mathf.Min(spinAngle * spinBlend, MaxRotationLead);
+                    if (leadAngle > 0.001f)
+                        desiredRotation = Quaternion.AngleAxis(leadAngle, spinAxis) * rotation;
+                }
+                if ((t.position - desiredPosition).sqrMagnitude > SnapDistance * SnapDistance ||
+                    Quaternion.Angle(t.rotation, desiredRotation) > RotationSnapAngle)
+                {
+                    t.SetPositionAndRotation(desiredPosition, desiredRotation);
                 }
                 else
                 {
                     t.SetPositionAndRotation(
-                        Vector3.Lerp(t.position, partPos[i], a),
-                        Quaternion.Slerp(t.rotation, partRot[i], a));
+                        Vector3.Lerp(t.position, desiredPosition, a),
+                        Quaternion.Slerp(t.rotation, desiredRotation, a));
                 }
             }
             RenderHostArmPose(a);

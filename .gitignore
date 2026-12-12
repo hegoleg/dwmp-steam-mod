@@ -8,6 +8,12 @@ thirdparty/
 *.zip
 *.user
 
+# The updater's public update channel is a ZIP that must be committed.
+!updates/*.zip
+
+# Local updater test sandbox (created by docs/UPDATER.md)
+.tmp-updater-test/
+
 # Visual Studio / Rider
 .vs/
 .idea/
@@ -22,3 +28,6 @@ winhttp.dll
 # Keep the text app id and example config
 !steam_appid.txt
 !DummyWar_MP.example.ini
+
+# The updater itself is a small public download.
+!updates/DWMP-Updater.exe

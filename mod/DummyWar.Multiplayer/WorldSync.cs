@@ -114,6 +114,12 @@ namespace DummyWar.Multiplayer
         private readonly List<CombatBrain> snapshotPilots = new List<CombatBrain>();
         private readonly HashSet<CombatBrain> replicaPilots = new HashSet<CombatBrain>();
         private readonly HashSet<CombatBrain> receivedPilots = new HashSet<CombatBrain>();
+        // Reused by WriteWorldObjects every snapshot; List<T> keeps its capacity,
+        // so a steady match allocates no new lists here.
+        private readonly List<HandGrenade> worldGrenades = new List<HandGrenade>(32);
+        private readonly List<Rocket> worldRockets = new List<Rocket>(16);
+        private readonly List<Vog> worldVogs = new List<Vog>(16);
+        private readonly List<AirDrone> worldDrones = new List<AirDrone>(8);
         private CombatBrain visibleDronePilot;
         private WorldReplica localDrone;
         private AirDrone remoteDrone;
@@ -393,36 +399,36 @@ namespace DummyWar.Multiplayer
 
         private void WriteWorldObjects(BinaryWriter w)
         {
-            List<HandGrenade> grenades = new List<HandGrenade>();
+            worldGrenades.Clear();
             HandGrenade[] found = Object.FindObjectsByType<HandGrenade>(FindObjectsSortMode.None);
             for (int i = 0; i < found.Length; i++)
             {
-                if (found[i]) grenades.Add(found[i]);
+                if (found[i]) worldGrenades.Add(found[i]);
             }
-            List<Rocket> rockets = new List<Rocket>();
+            worldRockets.Clear();
             for (int i = 0; i < Rocket.All.Count; i++)
             {
-                if (Rocket.All[i]) rockets.Add(Rocket.All[i]);
+                if (Rocket.All[i]) worldRockets.Add(Rocket.All[i]);
             }
-            List<Vog> vogs = new List<Vog>();
+            worldVogs.Clear();
             for (int i = 0; i < Vog.All.Count; i++)
             {
-                if (Vog.All[i]) vogs.Add(Vog.All[i]);
+                if (Vog.All[i]) worldVogs.Add(Vog.All[i]);
             }
-            List<AirDrone> drones = new List<AirDrone>();
+            worldDrones.Clear();
             for (int i = 0; i < AirDrone.Every.Count; i++)
             {
-                if (AirDrone.Every[i]) drones.Add(AirDrone.Every[i]);
+                if (AirDrone.Every[i]) worldDrones.Add(AirDrone.Every[i]);
             }
-            w.Write(grenades.Count + rockets.Count + vogs.Count + drones.Count);
-            foreach (HandGrenade grenade in grenades)
+            w.Write(worldGrenades.Count + worldRockets.Count + worldVogs.Count + worldDrones.Count);
+            foreach (HandGrenade grenade in worldGrenades)
             {
                 WriteWorldPose(w, WorldKind.Grenade, grenade);
                 Wire.WriteString(w, grenade.Def?.Id ?? "mk2");
             }
-            foreach (Rocket rocket in rockets) WriteWorldPose(w, WorldKind.Rocket, rocket);
-            foreach (Vog round in vogs) WriteWorldPose(w, WorldKind.Vog, round);
-            foreach (AirDrone drone in drones)
+            foreach (Rocket rocket in worldRockets) WriteWorldPose(w, WorldKind.Rocket, rocket);
+            foreach (Vog round in worldVogs) WriteWorldPose(w, WorldKind.Vog, round);
+            foreach (AirDrone drone in worldDrones)
             {
                 bool fpv = drone is FpvDrone;
                 FpvDrone scout = drone as FpvDrone;
@@ -891,6 +897,10 @@ namespace DummyWar.Multiplayer
             }
             replicaPilots.Clear();
             receivedPilots.Clear();
+            worldGrenades.Clear();
+            worldRockets.Clear();
+            worldVogs.Clear();
+            worldDrones.Clear();
             visibleDronePilot = null;
             testDroneSent = false;
             testDroneAction = false;

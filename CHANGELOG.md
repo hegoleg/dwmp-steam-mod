@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.12 — chunked snapshots, smoother movement, less GC
+
+- Snapshots are split into 1000-byte chunks and sent as Steam unreliable
+  no-delay packets; the receiver reassembles them. One lost chunk costs only
+  that snapshot, not every later snapshot, so the reliable-channel
+  head-of-line stalls that caused micro-freezes are gone.
+- Replicated parts use velocity extrapolation and smoother easing, so 20 Hz
+  snapshots no longer look like 50 ms steps. The local player eases faster;
+  remote/dead units stay smoother. Respawn/vehicle/phase changes reset
+  prediction.
+- Snapshot serialization/deserialization reuses buffers, lists and
+  `UnitState` objects. Host allocations drop by roughly 85% and client
+  per-snapshot allocations are near zero after warm-up.
+- `dwmp.log` is capped at 8 MB and truncated instead of growing forever.
+- Protocol version 20; 0.9.11 clients are not compatible.
+
 ## 0.9.11 — snapshots fit Steam's P2P transport
 
 - Root cause of the endless "the battle is still synchronizing": Steam's
