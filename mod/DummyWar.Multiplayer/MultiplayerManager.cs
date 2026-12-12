@@ -1193,6 +1193,22 @@ namespace DummyWar.Multiplayer
                     LocalSide = p.Side;
                 }
             }
+            // Fallback when Welcome was missed/rejected: identify the client
+            // as the first non-host player so the (you) marker and side are not
+            // stuck on the host.
+            if (LocalSessionId == 0)
+            {
+                for (int i = 0; i < ClientPlayers.Count; i++)
+                {
+                    PlayerInfo p = ClientPlayers[i];
+                    if (!p.IsHost)
+                    {
+                        LocalSessionId = p.Id;
+                        LocalSide = p.Side;
+                        break;
+                    }
+                }
+            }
         }
 
         private void HandleChat(ClientSession from, BinaryReader r)
@@ -1831,6 +1847,15 @@ namespace DummyWar.Multiplayer
             {
                 return;
             }
+            Plugin.Info("StartBattle received (client); loading=" + loading +
+                ", scene=" + CurrentScene);
+            if (loading && CurrentScene == "MainMenu" &&
+                Time.unscaledTime - loadingAt >= 10f)
+            {
+                Plugin.Warn("StartBattle while stuck in MainMenu; clearing loading flag");
+                loading = false;
+                loadingAt = 0f;
+            }
             if (loading)
             {
                 if (Time.unscaledTime - loadingAt < 10f)
@@ -1854,7 +1879,14 @@ namespace DummyWar.Multiplayer
             RemoteSide = Mathf.Clamp(hostSide, 0, 1);
             BattleSetup.Map = map;
             BattleSetup.Mode = GameMode.Sandbox;
-            ApplyRemoteRoster(roster0, roster1, LocalSide, RemoteSide, true, false);
+            try
+            {
+                ApplyRemoteRoster(roster0, roster1, LocalSide, RemoteSide, true, false);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Error("ApplyRemoteRoster failed; loading the map anyway: " + ex);
+            }
             Plugin.Info("Client entering battle scene " + map + " (mode " + mode + ")");
             SetStatus("Loading " + MapName(map) + "...");
             loading = true;

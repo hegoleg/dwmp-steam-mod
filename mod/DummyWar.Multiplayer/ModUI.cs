@@ -75,6 +75,7 @@ namespace DummyWar.Multiplayer
         private UIKit.ButtonParts uiClientModeKill;
         private UIKit.ButtonParts uiClientModeCoop;
         private UIKit.ButtonParts uiReadyClient;
+        private UIKit.ButtonParts uiClientLoadMap;
         private Text uiClientReadyText;
         private Text uiClientBattle;
         private UIKit.ButtonParts uiPossess;
@@ -471,6 +472,13 @@ namespace DummyWar.Multiplayer
             uiReadyClient = UIKit.MakeButton(client, "READY TO START", "play", UIKit.Good,
                 ToggleLocalReady, 14);
             UIKit.Place((RectTransform)uiReadyClient.Button.transform, new Vector2(0f, 1f),
+                new Vector2(430f, -266f), new Vector2(412f, 36f));
+
+            // Manual recovery when the client is still in the menu and the
+            // automatic StartBattle retries did not load the map.
+            uiClientLoadMap = UIKit.MakeButton(client, "LOAD MAP", "play", UIKit.Accent,
+                ForceLoadMap, 14);
+            UIKit.Place((RectTransform)uiClientLoadMap.Button.transform, new Vector2(0f, 1f),
                 new Vector2(430f, -266f), new Vector2(412f, 36f));
             uiClientReadyText = UIKit.Label(client, "", 11, UIKit.Muted);
             UIKit.Place(uiClientReadyText.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -304f),
@@ -1111,6 +1119,12 @@ namespace DummyWar.Multiplayer
                     uiReadyClient.Button.interactable = inEditor;
                     uiReadyClient.Label.text = ClientReady
                         ? "READY ✓ (WAITING)" : "READY TO START";
+                }
+                if (uiClientLoadMap != null)
+                {
+                    uiClientLoadMap.Button.gameObject.SetActive(
+                        !inEditor && !battleActive && Connected);
+                    uiClientLoadMap.Button.interactable = Connected;
                 }
                 if (uiClientReadyText != null)
                 {

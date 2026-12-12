@@ -1392,6 +1392,20 @@ namespace DummyWar.Multiplayer
             StartClientBattle(rev);
         }
 
+        internal void ForceLoadMap()
+        {
+            if (!IsClient || !Connected)
+            {
+                return;
+            }
+            string map = string.IsNullOrEmpty(SelectedMap) ? "CombatZone" : SelectedMap;
+            loading = false;
+            loadingAt = 0f;
+            SetStatus("Loading " + MapName(map) + "...");
+            Plugin.Info("Client force-loading map " + map);
+            LoadingScreen.Load(map, true);
+        }
+
         private void StartClientBattle(int revision)
         {
             if (Editor == null)

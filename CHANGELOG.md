@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.15 — client-side LOAD MAP recovery
+
+- Added a **LOAD MAP** button to the client lobby while it is still in the
+  main menu. It force-loads the host map and skips a stuck `loading` flag.
+- `HandleStartBattle` now logs every received command, clears a `loading`
+  flag that was stuck while in `MainMenu`, and loads the map even if the
+  roster JSON cannot be applied.
+- If `Welcome` is missed, the client identifies itself from `PlayerList`
+  (first non-host), so the `(you)` marker and side are no longer stuck on
+  the host.
+- Protocol stays 20; 0.9.12–0.9.14 clients can connect.
+
 ## 0.9.14 — resend the map until the client is in the scene
 
 - The host now retries `StartBattle` every 3 seconds while a connected
