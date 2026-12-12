@@ -11,7 +11,7 @@ This project is a **derivative work** based on:
   want”).** This permission is recorded in [`PERMISSION.md`](PERMISSION.md);
   it is not a general open-source license for the upstream code.
 
-Original modifications by **Egor** (2026):
+Original modifications by **hego (hegoleg)** (2026):
 
 - multi-client session layer (one host + up to 5 clients, 6 players total);
 - lobby: player list, sides, readiness, kick, chat;

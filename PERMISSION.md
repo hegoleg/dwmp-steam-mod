@@ -20,7 +20,7 @@
 - This is **not** a general open-source license for upstream DWMP. The upstream
   code remains “all rights reserved” by iwannabeaskel, and third parties do not
   receive a separate license to reuse it outside this fork.
-- The original modifications by Egor remain under the MIT license in
+- The original modifications by **hego (hegoleg)** remain under the MIT license in
   [`LICENSE`](LICENSE).
 - Third-party components keep their own terms:
   - UnityDoorstop — LGPL-2.1;

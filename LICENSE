@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Egor (original modifications only)
+Copyright (c) 2026 hego (hegoleg) (original modifications only)
 
 The upstream base, DWMP — DummyWar Multiplayer by iwannabeaskel
 (https://github.com/IWANNABEASKEL/DummyWar-Multiplayer), is NOT licensed
@@ -28,17 +28,16 @@ SOFTWARE.
 ---------------------------------------------------------------------------
 Scope / Область действия
 ---------------------------------------------------------------------------
-This MIT grant applies ONLY to the original modifications authored by Egor:
+This MIT grant applies ONLY to the original modifications authored by
+hego (hegoleg):
 the multi-client session layer, 4-6 player lobby, chat, per-client possession,
 scenario merge, optional Steam P2P transport, UI changes and related fixes.
 
 It does NOT grant any rights to the upstream DWMP code by iwannabeaskel.
-The upstream code is included as a base and remains "all rights reserved"
-unless the upstream author grants a separate license. Redistribution of the
-combined work (upstream code + these modifications) requires the upstream
-author's permission.
+The upstream code is included as a base and remains "all rights reserved".
+The upstream author granted permission to publish this fork (see
+`PERMISSION.md`); that permission does not make the upstream code MIT.
 
-Эта лицензия распространяется ТОЛЬКО на оригинальные правки Egor. Права на
-базовый код DWMP принадлежат iwannabeaskel; без его разрешения комбинированный
-мод нельзя распространять. Если разрешение получено, замени этот файл на
-обычный MIT с двойным копирайтом (upstream + Egor) и убери ограничение.
+Эта лицензия распространяется ТОЛЬКО на оригинальные правки hego (hegoleg).
+Права на базовый код DWMP принадлежат iwannabeaskel; разрешение на публикацию
+форка получено и записано в `PERMISSION.md`, но upstream-код не становится MIT.
