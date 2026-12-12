@@ -55,11 +55,12 @@ namespace DummyWar.Multiplayer
             {
                 return SendSnapshot(payload, length);
             }
-            bool queued = EnqueueFrame(type, payload, length, IsUnreliable(type));
+            bool reliable = !IsUnreliable(type);
+            bool queued = EnqueueFrame(type, payload, length, reliable);
             if (type == MsgType.FightStarted)
             {
                 Plugin.Info("SteamPeer.Send FightStarted len=" + length + " queued=" + queued +
-                    " outbox=" + outbox.Count + " remote=" + remoteId);
+                    " reliable=" + reliable + " outbox=" + outbox.Count + " remote=" + remoteId);
             }
             return queued;
         }

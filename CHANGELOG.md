@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.9.19 — fix inverted Steam P2P reliability flag
+
+- Root cause found with the 0.9.18 diagnostics: `SteamPeer.Send` passed
+  `IsUnreliable(type)` straight into the `reliable` argument of
+  `EnqueueFrame`. The flag was inverted.
+- `Scenario`, `FightStarted` and `StartBattle` therefore went out on Steam's
+  **unreliable** channel. Those payloads are ~6.8 KB, while Steam's legacy
+  unreliable packets are limited to ~1200 bytes, so Steam rejected them and
+  the client never received the scenario or the fight start.
+- Small messages (`Ready`, `Resync`, `MatchWin`) still arrived, which made the
+  connection look alive while the battle state never synchronized.
+- Fixed by passing `!IsUnreliable(type)`.
+- Expected result: the client's units reach the host, the host's
+  `FightStarted` reaches the client, and the battle no longer starts with an
+  empty side.
+- Protocol stays 20.
+
 ## 0.9.18 — diagnostics for the missing FightStarted
 
 - No gameplay or wire-protocol changes. Protocol stays 20.
