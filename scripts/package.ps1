@@ -39,6 +39,7 @@ Copy-Item (Join-Path $root "README.md") $stage -Force
 Copy-Item (Join-Path $root "README.ru.md") $stage -Force
 Copy-Item (Join-Path $root "LICENSE") $stage -Force
 Copy-Item (Join-Path $root "NOTICE.md") $stage -Force
+Copy-Item (Join-Path $root "PERMISSION.md") $stage -Force
 Copy-Item (Join-Path $root "THIRD_PARTY_NOTICES.md") $stage -Force
 Copy-Item (Join-Path $root "docs\STEAM.md") $stage -Force
 Copy-Item (Join-Path $root "packaging\START_HERE_RU.txt") $stage -Force

@@ -4,9 +4,12 @@ This project is a **derivative work** based on:
 
 - **DWMP — DummyWar Multiplayer** by **iwannabeaskel**
   https://github.com/IWANNABEASKEL/DummyWar-Multiplayer
-  The upstream repository has **no LICENSE file**. Under copyright law this
-  means the upstream code is “all rights reserved” by its author. No license
-  to the upstream code is granted by this repository.
+  The upstream repository has **no LICENSE file**, so the upstream code is
+  “all rights reserved” by its author. **Permission to publish this fork was
+  granted by iwannabeaskel in a Discord DM (11–12 December 2026), where he
+  confirmed authorship and said «используй как хочешь» (“use it however you
+  want”).** This permission is recorded in [`PERMISSION.md`](PERMISSION.md);
+  it is not a general open-source license for the upstream code.
 
 Original modifications by **Egor** (2026):
 
@@ -21,32 +24,24 @@ Original modifications by **Egor** (2026):
 
 - You may use the **original modifications** under the MIT license in
   `LICENSE`, with the copyright notice and this NOTICE.
-- You may **not** redistribute the combined work (upstream DWMP + these
-  modifications) unless you have the upstream author's permission.
+- This fork may be redistributed with attribution, under the permission
+  recorded in `PERMISSION.md`. That permission does not grant third parties a
+  separate license to reuse the upstream DWMP code outside this fork.
 - You may **not** claim authorship of the upstream code or remove its
   attribution.
-- The upstream author's permission should be obtained before publishing a
-  combined source tree or a compiled DLL that contains upstream code.
+- Third-party components (UnityDoorstop, Valve's `steam_api64.dll`, the
+  DummyWar game) remain under their own terms.
 
-## How to obtain full ownership / a clean license
+## Permission record
 
-1. Read `PERMISSION_REQUEST.md` and send it to iwannabeaskel (GitHub issue,
-   GitHub DM, Discord, or the contact in the DummyWar community).
-2. If the author grants permission, replace `LICENSE` with a normal MIT
-   license carrying both copyright lines, for example:
+The permission was confirmed by the upstream author in Discord. Keep the
+conversation/screenshot with the project records. If the author later changes
+the permission terms, update `PERMISSION.md`, `NOTICE.md`, the README and the
+distribution packages before publishing a new build.
 
-   ```
-   Copyright (c) 2026 iwannabeaskel (original DWMP)
-   Copyright (c) 2026 Egor (modifications)
-   ```
-
-   and update this NOTICE to say that permission was granted.
-3. If the author does not answer or does not grant permission, publish only
-   your own changes (for example, a patch or a description), not the combined
-   upstream code or binary.
-4. If you want to own the whole codebase without depending on the upstream
-   author, the only clean route is a **clean-room rewrite** of the base
-   functionality without using the upstream source.
+If you want to own the whole codebase without depending on the upstream
+author, the only clean route is a **clean-room rewrite** of the base
+functionality without using the upstream source.
 
 This is not legal advice. For a public/commercial release, consult a lawyer
 in your jurisdiction.

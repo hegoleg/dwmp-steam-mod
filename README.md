@@ -4,13 +4,14 @@ A fork of **DWMP — DummyWar Multiplayer** for **DummyWar Alpha 0.0.5 Hotfix1**
 with 4–6 player sessions, a lobby/chat, and an optional **Steam P2P** test
 transport (Spacewar appid 480).
 
-> **Status: private / permission pending.**
-> The upstream DWMP repository has **no LICENSE file**, so its code is
-> “all rights reserved” by its author. Do not make this repository public and
-> do not distribute the combined source or a compiled DLL until the upstream
-> author grants permission. See [`NOTICE.md`](NOTICE.md),
-> [`PERMISSION_REQUEST.md`](PERMISSION_REQUEST.md) and
-> [`LICENSE_README_RU.md`](LICENSE_README_RU.md).
+> **Status: public with permission.**
+> The upstream author **iwannabeaskel** granted permission to publish this
+> fork in a Discord DM (11–12 December 2026), confirming authorship and saying
+> «используй как хочешь» (“use it however you want”). The upstream DWMP code
+> still has no separate open-source license and remains “all rights reserved”;
+> this permission does not grant third parties a license to reuse the upstream
+> code outside this fork. See [`NOTICE.md`](NOTICE.md) and
+> [`PERMISSION.md`](PERMISSION.md).
 
 ## Features
 

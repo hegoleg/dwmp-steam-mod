@@ -1,5 +1,10 @@
 # Permission request / запрос разрешения
 
+**Status: granted.** iwannabeaskel confirmed authorship in Discord on
+11–12 December 2026 and said «используй как хочешь» (“use it however you
+want”). This request is kept for history; see `PERMISSION.md` for the recorded
+permission and its limits.
+
 Send this to **iwannabeaskel** (author of DWMP) before publishing the combined
 work. Use a GitHub issue/DM or the DummyWar Discord. Replace `<your name>` and
 `<link>` with your details.

@@ -9,9 +9,11 @@ stated.
 - Author: iwannabeaskel
 - Source: https://github.com/IWANNABEASKEL/DummyWar-Multiplayer
 - License: **none** (no LICENSE file in the upstream repository).
-- Status here: used as the base for a derivative work. All rights to the
-  upstream code remain with the author. This package does not grant a license
-  to the upstream code. See `NOTICE.md` and `PERMISSION_REQUEST.md`.
+- Status here: used as the base for a derivative work, published with the
+  author's permission (Discord, 11–12 December 2026; «используй как хочешь»).
+  All rights to the upstream code remain with the author. This package does not
+  grant a separate license to the upstream code. See `NOTICE.md`,
+  `PERMISSION.md` and `PERMISSION_REQUEST.md`.
 
 ## 2. UnityDoorstop (Doorstop / winhttp.dll)
 

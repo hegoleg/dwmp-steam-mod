@@ -1,5 +1,9 @@
 # Contacting the DWMP author
 
+**Status: permission granted.** The author confirmed authorship in Discord on
+11–12 December 2026 and said «используй как хочешь»; see `PERMISSION.md`.
+The contact details below are kept for attribution and future coordination.
+
 The upstream author is **iwannabeaskel**:
 
 - GitHub: https://github.com/IWANNABEASKEL
