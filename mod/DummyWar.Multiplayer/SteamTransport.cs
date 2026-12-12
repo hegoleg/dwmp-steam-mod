@@ -15,8 +15,14 @@ namespace DummyWar.Multiplayer
     {
         private readonly ulong remoteId;
         private readonly ConcurrentQueue<NetMessage> inbox = new ConcurrentQueue<NetMessage>();
-        private readonly ConcurrentQueue<byte[]> outbox = new ConcurrentQueue<byte[]>();
+        private readonly ConcurrentQueue<Outgoing> outbox = new ConcurrentQueue<Outgoing>();
         private volatile bool alive = true;
+
+        private struct Outgoing
+        {
+            public byte[] Frame;
+            public bool Reliable;
+        }
 
         public ulong RemoteId => remoteId;
         public bool Alive => alive;
@@ -33,7 +39,8 @@ namespace DummyWar.Multiplayer
             if (!alive)
             {
                 return false;
-            }            int length = payload != null ? payload.Length : 0;
+            }
+            int length = payload != null ? payload.Length : 0;
             if (length < 0 || length > 16 * 1024 * 1024)
             {
                 return false;
@@ -48,7 +55,16 @@ namespace DummyWar.Multiplayer
             {
                 Buffer.BlockCopy(payload, 0, frame, 5, length);
             }
-            outbox.Enqueue(frame);
+            // State that is replaced every tick must not sit behind Steam's
+            // reliable retransmit queue: one lost packet would otherwise stall
+            // movement, snapshots and voice until it is resent.
+            bool reliable = type != MsgType.Snapshot &&
+                type != MsgType.Voice &&
+                type != MsgType.Ping &&
+                type != MsgType.Pong &&
+                type != MsgType.ClientInput &&
+                type != MsgType.DroneInput;
+            outbox.Enqueue(new Outgoing { Frame = frame, Reliable = reliable });
             return true;
         }
 
@@ -96,14 +112,14 @@ namespace DummyWar.Multiplayer
             }
             for (int i = 0; i < 64; i++)
             {
-                byte[] frame;
-                if (!outbox.TryDequeue(out frame))
+                Outgoing outgoing;
+                if (!outbox.TryDequeue(out outgoing))
                 {
                     return;
                 }
-                if (!SteamTransport.Send(remoteId, frame))
+                if (!SteamTransport.Send(remoteId, outgoing.Frame, outgoing.Reliable))
                 {
-                    outbox.Enqueue(frame);
+                    outbox.Enqueue(outgoing);
                     return;
                 }
             }
@@ -296,12 +312,20 @@ namespace DummyWar.Multiplayer
 
         internal static bool Send(ulong remote, byte[] frame)
         {
+            return Send(remote, frame, true);
+        }
+
+        internal static bool Send(ulong remote, byte[] frame, bool reliable)
+        {
             if (!initialized || networkingInterface == IntPtr.Zero || frame == null)
             {
                 return false;
             }
+            // 2 = k_EP2PSendReliable, 1 = k_EP2PSendUnreliableNoDelay.
+            // Voice, snapshots and input want low latency, not retransmits.
             return SteamNative.SteamAPI_ISteamNetworking_SendP2PPacket(
-                networkingInterface, remote, frame, (uint)frame.Length, 2, 0);
+                networkingInterface, remote, frame, (uint)frame.Length,
+                reliable ? 2 : 1, 0);
         }
 
         private static void PreAcceptFriends()

@@ -25,6 +25,10 @@ namespace DummyWar.Multiplayer
         private int appliedFightRevision;
         private int confirmedClientUnitId = -1;
         private bool hadLivingPossession;
+        private float giveUpHeld;
+        private bool giveUpSent;
+        private float lastSnapshotTime;
+        private UnitDesc lastLocalUnitDesc;
 
         internal void PollGameTransitions()
         {
@@ -992,6 +996,9 @@ namespace DummyWar.Multiplayer
                             {
                                 c.ControlledBrain = clientPick;
                                 c.ControlledId = id;
+                                c.LastUnitId = id;
+                                c.LastRosterIndex = clientPick.RosterIndex;
+                                c.LastSide = clientPick.Team;
                                 taken.Add(clientPick);
                                 clientPick.PlayerControlled = true;
                                 clientPick.Input = NeutralInput(clientPick);
@@ -1526,6 +1533,7 @@ namespace DummyWar.Multiplayer
             {
                 HostPossessedId = id;
                 hostPossessDirty = true;
+                lastLocalUnitDesc = GameAccess.DescribeBrain(brain);
                 Plugin.Info("Host possessed net id " + id + " (" + brain.name + ")");
             }
         }
@@ -1611,6 +1619,10 @@ namespace DummyWar.Multiplayer
             }
             from.ControlledBrain = brain;
             from.ControlledId = id;
+            from.LastUnitId = id;
+            from.LastUnitDesc = GameAccess.DescribeBrain(brain);
+            from.LastRosterIndex = brain.RosterIndex;
+            from.LastSide = brain.Team;
             brain.PlayerControlled = true;
             brain.Input = NeutralInput(brain);
             from.ResetInput();
@@ -1824,6 +1836,8 @@ namespace DummyWar.Multiplayer
                 if (possessed != null && possessed.Alive)
                 {
                     hadLivingPossession = true;
+                    lastLocalRosterIndex = possessed.RosterIndex;
+                    lastLocalSide = possessed.Team;
                     if (LocalDeployAvailable)
                     {
                         ClearDeployAvailability();
@@ -1894,6 +1908,113 @@ namespace DummyWar.Multiplayer
         {
             DeathScreen screen = DeathScreen.Instance;
             return screen != null && screen.Playing && screen.Remaining > 0f;
+        }
+
+        private void UpdateGiveUp()
+        {
+            if (!IsClient || !battleActive || PanelOpen)
+            {
+                giveUpHeld = 0f;
+                return;
+            }
+            CombatBrain possessed = Director != null ? Director.Possessed : null;
+            bool canGiveUp = possessed != null && possessed.Alive && Mortal(possessed) &&
+                GameMenu.Current == GameMenu.State.Playing &&
+                !TreatmentScreen.Active && !DroneView.Busy;
+            if (!canGiveUp)
+            {
+                giveUpHeld = 0f;
+                giveUpSent = false;
+                return;
+            }
+            if (giveUpSent)
+            {
+                return;
+            }
+            if (Keys.Held(Keys.Act.Jump))
+            {
+                giveUpHeld += Time.unscaledDeltaTime;
+                if (giveUpHeld >= 1.5f)
+                {
+                    giveUpSent = true;
+                    int id = LocalPossessedId;
+                    Send(MsgType.GiveUp, w => w.Write(id));
+                    Notice("Give up requested...");
+                }
+            }
+            else
+            {
+                giveUpHeld = Mathf.Max(0f, giveUpHeld - Time.unscaledDeltaTime * 1.5f);
+            }
+        }
+
+        // Matches the stock GiveUpPrompt: only a soldier who is actually
+        // downed and unable to keep fighting can be finished off.
+        private static bool Mortal(CombatBrain brain)
+        {
+            if (brain == null)
+            {
+                return false;
+            }
+            ArenaTarget body = brain.Body;
+            if (body == null)
+            {
+                return false;
+            }
+            ActiveRagdollPhase phase = body.Phase;
+            if (phase != ActiveRagdollPhase.OnGround &&
+                phase != ActiveRagdollPhase.Falling &&
+                phase != ActiveRagdollPhase.Collapsing)
+            {
+                return false;
+            }
+            if (brain.Severity < 0.6f &&
+                body.Vitals.Consciousness >= 0.6f &&
+                !body.Vitals.LegsParalyzed)
+            {
+                return body.SupportStrength < 0.42f;
+            }
+            return true;
+        }
+
+        private void HandleGiveUp(ClientSession from, BinaryReader r)
+        {
+            if (!IsHost || from == null)
+            {
+                return;
+            }
+            int id = r.ReadInt32();
+            CombatBrain brain = null;
+            if (id > 0)
+            {
+                BrainsById.TryGetValue(id, out brain);
+                if (brain == null)
+                {
+                    return;
+                }
+                if (id != from.ControlledId && id != from.LastUnitId)
+                {
+                    return;
+                }
+                for (int i = 0; i < Clients.Count; i++)
+                {
+                    ClientSession other = Clients[i];
+                    if (other != null && other != from && other.ControlledId == id)
+                    {
+                        return;
+                    }
+                }
+            }
+            else
+            {
+                brain = from.ControlledBrain;
+            }
+            if (brain == null || !brain.Alive || !Mortal(brain))
+            {
+                return;
+            }
+            brain.Body.Vitals.Kill(DeathCause.BloodLoss);
+            Plugin.Info("Give up: " + from.Name + " killed net " + GetBrainId(brain));
         }
 
         private void ClearDeployAvailability()
@@ -1989,7 +2110,11 @@ namespace DummyWar.Multiplayer
             {
                 hostSpawnAt = -1f;
                 spawnPending = false;
-                CombatBrain brain = SpawnRespawnUnit(LocalSide, BaseDeployPoint(LocalSide));
+                CombatBrain brain = SpawnRespawnUnit(
+                    lastLocalSide >= 0 ? lastLocalSide : LocalSide,
+                    lastLocalRosterIndex,
+                    lastLocalUnitDesc,
+                    BaseDeployPoint(lastLocalSide >= 0 ? lastLocalSide : LocalSide));
                 if (brain == null)
                 {
                     DeployStatus = "Spawn failed. Press SPAWN to try again.";
@@ -2017,7 +2142,10 @@ namespace DummyWar.Multiplayer
                     continue;
                 }
                 client.SpawnAt = -1f;
-                CombatBrain brain = SpawnRespawnUnit(client.Side, BaseDeployPoint(client.Side));
+                int team = client.LastSide >= 0 ? client.LastSide : client.Side;
+                CombatBrain brain = SpawnRespawnUnit(
+                    team, client.LastRosterIndex, client.LastUnitDesc,
+                    BaseDeployPoint(team));
                 if (brain == null)
                 {
                     SendDeployResult(client, false, -1, "Spawn failed or soldier limit reached.");
@@ -2025,6 +2153,8 @@ namespace DummyWar.Multiplayer
                 }
                 EnsureBrainIds();
                 int id = GetBrainId(brain);
+                client.LastUnitId = id;
+                client.LastSide = team;
                 SendDescriptorsAndSnapshot();
                 SendDeployResult(client, true, id, brain.name);
                 Plugin.Info("Respawn: " + client.Name + " spawned " + brain.name + " net " + id);
@@ -2037,17 +2167,43 @@ namespace DummyWar.Multiplayer
             return director != null ? director.BasePoint(team) : Vector3.zero;
         }
 
-        private CombatBrain SpawnRespawnUnit(int team, Vector3 point)
+        private CombatBrain SpawnRespawnUnit(
+            int team, int rosterIndex, UnitDesc desc, Vector3 point)
         {
             BattleDirector director = Director;
             if (director == null)
             {
                 return null;
             }
+            if (desc != null)
+            {
+                // The sandbox fight path does not fill RosterIndex, so use the
+                // saved description to bring back the same soldier identity.
+                CombatBrain described = director.Spawn(
+                    team, point, (CombatBrain.Role)desc.Role);
+                if (described != null)
+                {
+                    desc.Team = team;
+                    GameAccess.RefreshBrainEquipment(described, desc);
+                    Plugin.Info("Respawn from saved loadout -> " + described.name);
+                    return described;
+                }
+            }
             TeamRoster roster = director.RosterOf(team);
             if (roster != null && roster.Units != null && roster.Units.Count > 0)
             {
-                return director.SpawnUnit(team, 0, point);
+                int index = rosterIndex >= 0 && rosterIndex < roster.Units.Count
+                    ? rosterIndex : 0;
+                CombatBrain brain = director.SpawnUnit(team, index, point);
+                if (brain != null)
+                {
+                    // SpawnUnit does not assign the roster slot; without it the
+                    // next respawn would fall back to slot 0 and a different soldier.
+                    brain.RosterIndex = index;
+                    Plugin.Info("Respawn slot " + index + " (requested " + rosterIndex +
+                        ") -> " + brain.name);
+                }
+                return brain;
             }
             return director.Spawn(team, point);
         }
@@ -2635,6 +2791,11 @@ namespace DummyWar.Multiplayer
             }
             float capturedAt = r.ReadSingle();
             float interval = r.ReadSingle();
+            if (capturedAt < lastSnapshotTime)
+            {
+                return;
+            }
+            lastSnapshotTime = capturedAt;
             int unitCount = r.ReadInt32();
             if (unitCount < 0 || unitCount > 4096) throw new IOException("Invalid snapshot unit count");
             List<UnitState> states = new List<UnitState>(unitCount);

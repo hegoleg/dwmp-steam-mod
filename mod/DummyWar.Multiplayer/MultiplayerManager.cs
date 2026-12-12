@@ -41,7 +41,7 @@ namespace DummyWar.Multiplayer
     [DefaultExecutionOrder(50)]
     internal sealed partial class MultiplayerManager : MonoBehaviour
     {
-        public const int ProtocolVersion = 15;
+        public const int ProtocolVersion = 16;
         public const int MaxClients = 5; // the host plus five clients = six players
 
         public static MultiplayerManager Instance { get; private set; }
@@ -140,6 +140,8 @@ namespace DummyWar.Multiplayer
         internal bool LocalDeployAvailable;
         internal string DeployStatus = "";
         internal float RespawnDelay = 10f;
+        private int lastLocalRosterIndex = -1;
+        private int lastLocalSide = -1;
         private bool deployPanelOpened;
         private bool spawnPending;
         private float hostSpawnAt = -1f;
@@ -213,6 +215,7 @@ namespace DummyWar.Multiplayer
         private bool testCaptureWon;
         private bool testKillAllForced;
         private bool testWoundDone;
+        private bool testKillClientDone;
         private bool testMapSent;
         private float testBattleAt;
         private float testStartAt;
@@ -336,6 +339,7 @@ namespace DummyWar.Multiplayer
             CheckKillAllWin();
             UpdateAutoPossession();
             UpdateDeploy();
+            UpdateGiveUp();
             UpdateTestDriver();
             UpdateUi();
         }
@@ -1631,6 +1635,12 @@ namespace DummyWar.Multiplayer
                             HandleVoicePeers(r);
                         }
                         break;
+                    case MsgType.GiveUp:
+                        if (IsHost)
+                        {
+                            HandleGiveUp(from, r);
+                        }
+                        break;
                     case MsgType.Kick:
                         if (IsClient)
                         {
@@ -2315,6 +2325,10 @@ namespace DummyWar.Multiplayer
             {
                 return;
             }
+            if (battleActive && testBattleAt <= 0f)
+            {
+                testBattleAt = Time.unscaledTime;
+            }
             if (testHost)
             {
                 if (Role == NetRole.None && CurrentScene == "MainMenu")
@@ -2383,12 +2397,22 @@ namespace DummyWar.Multiplayer
                         Director.Host.Detonate(centre, Director.Possessed != null ? Director.Possessed.Body : null, 0.7f, 0.5f);
                         Plugin.Info("TEST: near-client blast at " + centre + " health=" + target.Health);
                     }
-                    if (Plugin.TestWoundClient && testFightStarted && !testWoundDone && ClientControlledBrain != null && ClientControlledBrain.Body != null && Time.unscaledTime - testBattleAt > 8f)
+                    CombatBrain killTarget = Clients.Count > 0 ? Clients[0].ControlledBrain : null;
+                    if (Plugin.TestKillClient && battleActive && !testKillClientDone &&
+                        killTarget != null && killTarget.Alive &&
+                        Time.unscaledTime - testBattleAt > 6f)
+                    {
+                        testKillClientDone = true;
+                        killTarget.Body.Vitals.Kill(DeathCause.BloodLoss);
+                        Plugin.Info("TEST: killed client soldier net " + GetBrainId(killTarget));
+                    }
+                    CombatBrain woundTarget = Clients.Count > 0 ? Clients[0].ControlledBrain : null;
+                    if (Plugin.TestWoundClient && testFightStarted && !testWoundDone && woundTarget != null && woundTarget.Body != null && Time.unscaledTime - testBattleAt > 8f)
                     {
                         testWoundDone = true;
                         try
                         {
-                            HitZone leg = ClientControlledBrain.Body.Body.Shins[1];
+                            HitZone leg = woundTarget.Body.Body.Shins[1];
                             if (leg != null && leg.Body != null)
                             {
                                 Vector3 point = leg.Body.position;
@@ -2479,6 +2503,12 @@ namespace DummyWar.Multiplayer
             }
             if (testClient)
             {
+                if (Plugin.TestAutoRespawn && IsClient && battleActive &&
+                    LocalDeployAvailable && !spawnPending)
+                {
+                    Plugin.Info("TEST: auto SPAWN");
+                    StartRespawnCountdown();
+                }
                 if (Role == NetRole.None && CurrentScene == "MainMenu")
                 {
                     if (testStartAt == 0f)
@@ -2671,6 +2701,7 @@ namespace DummyWar.Multiplayer
             CloseSession("Application quitting");
             VoiceChat.Shutdown();
             SteamTransport.Shutdown();
+            Plugin.FlushLog();
         }
     }
 }

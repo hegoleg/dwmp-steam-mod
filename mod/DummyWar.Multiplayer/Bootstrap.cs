@@ -9,7 +9,7 @@ namespace DummyWar.Multiplayer
 {
     internal static class Plugin
     {
-        public const string PluginVersion = "0.9.7";
+        public const string PluginVersion = "0.9.8";
 
         public static int Port = 47821;
         public static string PlayerName = "Player";
@@ -30,6 +30,8 @@ namespace DummyWar.Multiplayer
         public static bool TestKillAllWin;
         public static string TestPrimary = "";
         public static bool TestWoundClient;
+        public static bool TestKillClient;
+        public static bool TestAutoRespawn;
         public static bool TestVehicleActions;
         public static bool TestClientActions;
         public static bool TestCombatFeedback;
@@ -48,6 +50,8 @@ namespace DummyWar.Multiplayer
         private static readonly object logLock = new object();
         private static string baseDir;
         private static string logPath;
+        private static StreamWriter logWriter;
+        private static int logPending;
 
         public static string BaseDir
         {
@@ -107,6 +111,8 @@ namespace DummyWar.Multiplayer
                 if (values.TryGetValue("TestKillAllWin", out v) && bool.TryParse(v, out b)) TestKillAllWin = b;
                 if (values.TryGetValue("TestPrimary", out v)) TestPrimary = v;
                 if (values.TryGetValue("TestWoundClient", out v) && bool.TryParse(v, out b)) TestWoundClient = b;
+                if (values.TryGetValue("TestKillClient", out v) && bool.TryParse(v, out b)) TestKillClient = b;
+                if (values.TryGetValue("TestAutoRespawn", out v) && bool.TryParse(v, out b)) TestAutoRespawn = b;
                 if (values.TryGetValue("TestVehicleActions", out v) && bool.TryParse(v, out b)) TestVehicleActions = b;
                 if (values.TryGetValue("TestClientActions", out v) && bool.TryParse(v, out b)) TestClientActions = b;
                 if (values.TryGetValue("TestDroneRole", out v)) TestDroneRole = v;
@@ -195,6 +201,24 @@ namespace DummyWar.Multiplayer
             }
         }
 
+        public static void FlushLog()
+        {
+            try
+            {
+                lock (logLock)
+                {
+                    if (logWriter != null)
+                    {
+                        logWriter.Flush();
+                        logPending = 0;
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
         private static void LogRaw(string text)
         {
             try
@@ -205,10 +229,19 @@ namespace DummyWar.Multiplayer
                     {
                         logPath = Path.Combine(BaseDir, "dwmp.log");
                     }
-                    using (StreamWriter sw = new StreamWriter(logPath, true))
+                    if (logWriter == null)
                     {
-                        sw.WriteLine(DateTime.Now.ToString("HH:mm:ss.fff") + " " + text);
-                        sw.Flush();
+                        logWriter = new StreamWriter(logPath, true);
+                        logWriter.AutoFlush = false;
+                    }
+                    logWriter.WriteLine(DateTime.Now.ToString("HH:mm:ss.fff") + " " + text);
+                    // Opening the file for every line caused frame hitches with
+                    // Verbose=True (60 input packets per second). Keep the
+                    // writer open and flush in small batches instead.
+                    if (++logPending >= 16)
+                    {
+                        logWriter.Flush();
+                        logPending = 0;
                     }
                 }
             }

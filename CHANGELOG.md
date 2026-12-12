@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.8 — respawn identity, give up, lower latency
+
+- Respawn keeps the soldier's roster slot: the host stores the last roster
+  index and side per player, `SpawnUnit` assigns `RosterIndex`, and a respawn
+  no longer falls back to slot 0 (the wrong soldier).
+- A client who is downed can now give up: holding the jump key for 1.5 s sends
+  the unit id to the host, which validates ownership and kills that soldier
+  authoritatively. The old path only killed the client-side replica.
+- Movement input, snapshots, voice and ping/pong now use Steam's unreliable
+  no-delay channel instead of the reliable retransmit queue. This removes the
+  bursts of stale input after a network hitch that made the game feel laggy.
+- The log writer stays open and flushes in batches; `Verbose=True` no longer
+  opens the log file for every packet (60 input packets per second).
+- Protocol version 16; 0.9.7 clients are not compatible.
+
 ## 0.9.7 — startup update check
 
 - On startup the mod fetches a small `version.txt` from the public GitHub

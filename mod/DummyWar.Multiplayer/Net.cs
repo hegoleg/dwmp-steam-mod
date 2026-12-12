@@ -56,7 +56,8 @@ namespace DummyWar.Multiplayer
         DeployResult = 43,
         DeployPending = 44,
         RespawnConfig = 45,
-        VoicePeers = 46
+        VoicePeers = 46,
+        GiveUp = 47
     }
 
     internal struct NetMessage
