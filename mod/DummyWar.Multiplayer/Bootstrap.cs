@@ -9,7 +9,7 @@ namespace DummyWar.Multiplayer
 {
     internal static class Plugin
     {
-        public const string PluginVersion = "0.9.8";
+        public const string PluginVersion = "0.9.9";
 
         public static int Port = 47821;
         public static string PlayerName = "Player";
@@ -32,6 +32,7 @@ namespace DummyWar.Multiplayer
         public static bool TestWoundClient;
         public static bool TestKillClient;
         public static bool TestAutoRespawn;
+        public static int TestBlockBattleReady;
         public static bool TestVehicleActions;
         public static bool TestClientActions;
         public static bool TestCombatFeedback;
@@ -113,6 +114,7 @@ namespace DummyWar.Multiplayer
                 if (values.TryGetValue("TestWoundClient", out v) && bool.TryParse(v, out b)) TestWoundClient = b;
                 if (values.TryGetValue("TestKillClient", out v) && bool.TryParse(v, out b)) TestKillClient = b;
                 if (values.TryGetValue("TestAutoRespawn", out v) && bool.TryParse(v, out b)) TestAutoRespawn = b;
+                if (values.TryGetValue("TestBlockBattleReady", out v) && int.TryParse(v, out n)) TestBlockBattleReady = Mathf.Max(0, n);
                 if (values.TryGetValue("TestVehicleActions", out v) && bool.TryParse(v, out b)) TestVehicleActions = b;
                 if (values.TryGetValue("TestClientActions", out v) && bool.TryParse(v, out b)) TestClientActions = b;
                 if (values.TryGetValue("TestDroneRole", out v)) TestDroneRole = v;

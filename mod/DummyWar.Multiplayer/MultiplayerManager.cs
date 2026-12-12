@@ -41,7 +41,7 @@ namespace DummyWar.Multiplayer
     [DefaultExecutionOrder(50)]
     internal sealed partial class MultiplayerManager : MonoBehaviour
     {
-        public const int ProtocolVersion = 16;
+        public const int ProtocolVersion = 17;
         public const int MaxClients = 5; // the host plus five clients = six players
 
         public static MultiplayerManager Instance { get; private set; }
@@ -216,6 +216,7 @@ namespace DummyWar.Multiplayer
         private bool testKillAllForced;
         private bool testWoundDone;
         private bool testKillClientDone;
+        private int testBlockedBattleReady;
         private bool testMapSent;
         private float testBattleAt;
         private float testStartAt;
@@ -332,6 +333,7 @@ namespace DummyWar.Multiplayer
             RemoveUnauthorizedClientSpawns();
             DrainNetwork();
             UpdateNetworkHealth();
+            UpdateBattleSyncRetry();
             UpdateEditorSync();
             if (Connected && battleActive && Time.timeScale == 0f) Time.timeScale = 1f;
             UpdateBattleNet();
@@ -1641,6 +1643,12 @@ namespace DummyWar.Multiplayer
                             HandleGiveUp(from, r);
                         }
                         break;
+                    case MsgType.Resync:
+                        if (IsClient)
+                        {
+                            HandleResync();
+                        }
+                        break;
                     case MsgType.Kick:
                         if (IsClient)
                         {
@@ -1871,6 +1879,14 @@ namespace DummyWar.Multiplayer
             int revision = r.ReadInt32();
             if (!battleActive || revision != announcedFightRevision || from.BattleReady)
             {
+                return;
+            }
+            if (Plugin.TestBlockBattleReady > 0 &&
+                testBlockedBattleReady < Plugin.TestBlockBattleReady)
+            {
+                testBlockedBattleReady++;
+                Plugin.Info("TEST: ignoring BattleReady " + testBlockedBattleReady +
+                    "/" + Plugin.TestBlockBattleReady);
                 return;
             }
             from.BattleReady = true;

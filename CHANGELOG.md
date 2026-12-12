@@ -1,10 +1,23 @@
 # Changelog
 
+## 0.9.9 — battle synchronization recovery
+
+- Fixed clients getting stuck as `OBSERVER` with "Cannot take that soldier:
+  the battle is still synchronizing" while snapshots never started.
+- The client now retries `BattleReady` every 2 s until replicas are ready.
+- If a scene-ready client still has not acknowledged after 5 s, the host
+  resends the current `FightStarted` and a new `Resync` request; the client
+  answers with the revision it actually applied.
+- `lastSnapshotTime` is reset at battle start, so a snapshot from an older
+  host session can no longer make every new snapshot look stale.
+- Protocol version 17; 0.9.8 clients are not compatible.
+
 ## 0.9.8 — respawn identity, give up, lower latency
 
-- Respawn keeps the soldier's roster slot: the host stores the last roster
-  index and side per player, `SpawnUnit` assigns `RosterIndex`, and a respawn
-  no longer falls back to slot 0 (the wrong soldier).
+- Respawn keeps the same soldier: the host stores the last loadout, name,
+  role and side per player and spawns that description again. The sandbox
+  fight path does not fill `RosterIndex`, so the old roster-slot approach
+  always fell back to slot 0 (the wrong soldier).
 - A client who is downed can now give up: holding the jump key for 1.5 s sends
   the unit id to the host, which validates ownership and kills that soldier
   authoritatively. The old path only killed the client-side replica.

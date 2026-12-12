@@ -29,6 +29,12 @@ namespace DummyWar.Multiplayer
         private bool giveUpSent;
         private float lastSnapshotTime;
         private UnitDesc lastLocalUnitDesc;
+        private float nextClientBattleReadyAt;
+        private float nextFightResendAt;
+        private byte[] lastFightContent;
+        private int lastFightMax;
+        private int lastFightHostSide;
+        private int lastFightMode;
 
         internal void PollGameTransitions()
         {
@@ -1110,6 +1116,11 @@ namespace DummyWar.Multiplayer
             int rev = ScenarioRevision;
             int max = Director != null ? Director.MaxSoldiers : 36;
             announcedFightRevision = rev;
+            lastFightContent = content;
+            lastFightMax = max;
+            lastFightHostSide = LocalSide;
+            lastFightMode = (int)ModeChoice;
+            nextFightResendAt = Time.unscaledTime + 5f;
             for (int i = 0; i < Clients.Count; i++)
             {
                 ClientSession c = Clients[i];
@@ -1137,6 +1148,93 @@ namespace DummyWar.Multiplayer
             clientBattleReady = false;
             NextSnapshotAt = 0f;
             Plugin.Info("FightStarted -> " + Clients.Count + " client(s) (" + data.Entries.Count + " entries, mid=" + midBattle + ")");
+        }
+
+        private void ResendFightStarted(ClientSession to)
+        {
+            if (!IsHost || to == null || lastFightContent == null)
+            {
+                return;
+            }
+            SendTo(to, MsgType.FightStarted, w =>
+            {
+                w.Write(announcedFightRevision);
+                w.Write(lastFightMax);
+                w.Write(lastFightHostSide);
+                w.Write(lastFightMode);
+                w.Write(lastFightContent.Length);
+                w.Write(lastFightContent);
+            });
+            // The client may already have applied this revision, in which case
+            // FightStarted is ignored. Resync asks it to acknowledge anyway.
+            SendTo(to, MsgType.Resync, w => { });
+            Plugin.Info("Resent fight start revision " + announcedFightRevision +
+                " to " + to.Name);
+        }
+
+        internal void UpdateBattleSyncRetry()
+        {
+            if (!battleActive)
+            {
+                nextClientBattleReadyAt = 0f;
+                nextFightResendAt = 0f;
+                return;
+            }
+            if (IsClient)
+            {
+                if (replicasReady)
+                {
+                    nextClientBattleReadyAt = 0f;
+                    return;
+                }
+                if (nextClientBattleReadyAt <= 0f)
+                {
+                    nextClientBattleReadyAt = Time.unscaledTime + 2f;
+                    return;
+                }
+                if (Time.unscaledTime >= nextClientBattleReadyAt)
+                {
+                    nextClientBattleReadyAt = Time.unscaledTime + 2f;
+                    Send(MsgType.BattleReady, w => w.Write(appliedFightRevision));
+                    Plugin.Info("Retrying BattleReady revision " + appliedFightRevision);
+                }
+                return;
+            }
+            if (IsHost && Clients.Count > 0 && !AllClientsBattleReady())
+            {
+                if (nextFightResendAt <= 0f)
+                {
+                    nextFightResendAt = Time.unscaledTime + 5f;
+                    return;
+                }
+                if (Time.unscaledTime < nextFightResendAt)
+                {
+                    return;
+                }
+                nextFightResendAt = Time.unscaledTime + 5f;
+                for (int i = 0; i < Clients.Count; i++)
+                {
+                    ClientSession c = Clients[i];
+                    if (c != null && !c.BattleReady && c.SceneReady)
+                    {
+                        ResendFightStarted(c);
+                    }
+                }
+            }
+            else
+            {
+                nextFightResendAt = 0f;
+            }
+        }
+
+        private void HandleResync()
+        {
+            if (!IsClient || !battleActive)
+            {
+                return;
+            }
+            Send(MsgType.BattleReady, w => w.Write(appliedFightRevision));
+            Plugin.Info("Resync: sent BattleReady revision " + appliedFightRevision);
         }
 
         private void HandleFightStarted(BinaryReader r)
@@ -1221,6 +1319,10 @@ namespace DummyWar.Multiplayer
             battleActive = true;
             replicasReady = false;
             clientBattleReady = false;
+            nextClientBattleReadyAt = Time.unscaledTime + 2f;
+            // A new host session can have a lower unscaled time; stale values
+            // would silently drop every incoming snapshot.
+            lastSnapshotTime = 0f;
             PanelOpen = false;
             MatchWinner = -1;
             LastKillCount = 0;
@@ -2926,7 +3028,7 @@ namespace DummyWar.Multiplayer
                     Plugin.Info("CLIENT CAM " + Director.View.transform.position + " rot " + Director.View.transform.eulerAngles + " possessed none");
                 }
             }
-            if (!replicasReady)
+            if (!replicasReady && (BrainsById.Count > 0 || states.Count == 0))
             {
                 replicasReady = true;
                 OnReplicasReady();
