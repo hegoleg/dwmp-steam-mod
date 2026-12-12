@@ -24,7 +24,8 @@ integration.
 
 - Steam is running and signed in on both machines.
 - Both players use the same game version (0.0.5 Hotfix1) and the same mod
-  build (0.9.4, protocol 13).
+  build (0.9.5, protocol 14). Build 0.9.4 (protocol 13) cannot join 0.9.5;
+  update both machines.
 - `steam_api64.dll` and `steam_appid.txt` are next to `DummyWar.exe`.
 - Steam friends are **not** required for the public server browser.
 
@@ -65,15 +66,26 @@ use complies with Valve’s Steamworks SDK license.
   soldier; volume falls off logarithmically with distance.
 - Push-to-talk is `N`. Voice works only in Steam mode and only during a
   battle. LAN mode has no voice yet.
-- If the controlled soldier dies, the mod schedules auto-possession of another
-  living soldier on the same side after about 1.2 s. This applies to host and
-  clients. If no living soldier remains, it keeps retrying for 20 s.
 - If the microphone is muted or Windows denies microphone access, no voice
   packets are produced; the rest of the mod is unaffected.
 
 If the list is empty, press `REFRESH NOW`. The browser also refreshes every
 five seconds while you are not in a room. Direct connect by SteamID64 is still
 available in `Online → DIRECT CONNECT`; LAN is in `Settings`.
+
+### Death and respawn
+
+- After death the game's native death/revive window plays; a medic can still
+  revive the downed soldier.
+- Otherwise the player presses `SPAWN` in the mod's **Lobby** tab. The host
+  runs the countdown using `RespawnDelay` in `DummyWar_MP.ini` (default
+  `10` seconds, range 3–30); the countdown is host-authoritative.
+- At the end the host spawns a new soldier at the player's team base,
+  replicates it, and the player takes control automatically.
+- Works for host and clients in Steam and LAN modes; it uses the mod's own
+  spawn path and does not require Steam.
+- Not pressing `SPAWN` leaves the player in the spectator/death flow, where
+  they can still be revived during the downed window.
 
 ### How lobby discovery works
 
@@ -110,6 +122,9 @@ If `SteamAPI_Init failed` appears:
   unreliable voice channel.
 - The host is authoritative. There is no dedicated server, matchmaking or
   anti-cheat.
+- Respawn is host-authoritative and uses the mod's own spawn logic; there is
+  no native CaptureUI deployment menu. Players press `SPAWN` in the **Lobby**
+  tab, and the countdown works in both Steam and LAN modes.
 - The transport is not encrypted beyond Steam’s P2P/relay handling; play with
   people you trust.
 - Spacewar appid 480 is Valve’s test app. Do not use it for piracy, public

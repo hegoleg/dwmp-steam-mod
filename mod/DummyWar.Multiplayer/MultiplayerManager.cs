@@ -41,7 +41,7 @@ namespace DummyWar.Multiplayer
     [DefaultExecutionOrder(50)]
     internal sealed partial class MultiplayerManager : MonoBehaviour
     {
-        public const int ProtocolVersion = 13;
+        public const int ProtocolVersion = 14;
         public const int MaxClients = 5; // the host plus five clients = six players
 
         public static MultiplayerManager Instance { get; private set; }
@@ -137,6 +137,20 @@ namespace DummyWar.Multiplayer
         internal bool AutoPossessDone;
         internal float ForceScenarioAt;
 
+        internal bool LocalDeployAvailable;
+        internal string DeployStatus = "";
+        internal float RespawnDelay = 10f;
+        private bool deployPanelOpened;
+        private bool spawnPending;
+        private float hostSpawnAt = -1f;
+        private float clientSpawnAt = -1f;
+        private int pendingDeployId = -1;
+        private float pendingDeployUntil;
+        private float nextPendingDeployCheck;
+        private float localDeathAt;
+
+        internal bool SpawnPending => spawnPending;
+
         internal ulong LocalScenarioHash;
         internal ulong LastRemoteScenarioHash;
         internal byte[] LastLocalScenarioBytes;
@@ -215,6 +229,7 @@ namespace DummyWar.Multiplayer
             PlayerName = Plugin.PlayerName;
             ShowHud = Plugin.ShowHud;
             UseSteam = Plugin.UseSteam;
+            RespawnDelay = Mathf.Clamp(Plugin.RespawnDelay, 3, 30);
             PanelOpen = false;
             Status = UseSteam
                 ? "Browse public rooms or create one."
@@ -318,6 +333,7 @@ namespace DummyWar.Multiplayer
             MaybeStartReadyFight();
             CheckKillAllWin();
             UpdateAutoPossession();
+            UpdateDeploy();
             UpdateTestDriver();
             UpdateUi();
         }
@@ -846,6 +862,7 @@ namespace DummyWar.Multiplayer
             SendMode(to);
             SendReadyState(to);
             SendPlayerList(to);
+            SendTo(to, MsgType.RespawnConfig, w => w.Write(RespawnDelay));
             Plugin.Info("Sent welcome to " + to.Name + " (session " + to.Id + ")");
             if (Editor != null && IsBattleMap(CurrentScene))
             {
@@ -1475,6 +1492,30 @@ namespace DummyWar.Multiplayer
                         break;
                     case MsgType.Voice:
                         VoiceChat.HandlePacket(from, r);
+                        break;
+                    case MsgType.Deploy:
+                        if (IsHost)
+                        {
+                            HandleDeployRequest(from, r);
+                        }
+                        break;
+                    case MsgType.DeployPending:
+                        if (IsClient)
+                        {
+                            HandleDeployPending(r);
+                        }
+                        break;
+                    case MsgType.DeployResult:
+                        if (IsClient)
+                        {
+                            HandleDeployResult(r);
+                        }
+                        break;
+                    case MsgType.RespawnConfig:
+                        if (IsClient)
+                        {
+                            RespawnDelay = Mathf.Clamp(r.ReadSingle(), 3f, 30f);
+                        }
                         break;
                     case MsgType.Kick:
                         if (IsClient)

@@ -34,6 +34,7 @@ namespace DummyWar.Multiplayer
         public float LastPacketBandageAt;
         public float LastPacketInjectAt;
         public float LastPacketMedicAt;
+        public float SpawnAt;
         public float LastPacketTriggerAt;
         public float HostTriggerAt = -10f;
         public float LatchReload;

@@ -23,7 +23,8 @@ transport (Spacewar appid 480).
 - lobby: player list, sides, readiness, kick, chat;
 - **proximity voice chat** on Steam: hold `N` in battle, only players near
   your soldier hear you, volume falls off with distance;
-- automatic re-possession of another soldier after you die;
+- death/respawn: a downed soldier can still be revived by a medic; press
+  `SPAWN` in the **Lobby** tab to start a host-controlled respawn countdown;
 - each client controls its own soldier;
 - several clients can build and play on the same side;
 - scenario merge: a new client does not wipe units placed by another client;
@@ -84,6 +85,8 @@ it from a local Steam installation or the Steamworks SDK. See
 6. Chat: open the **Chat** tab, type a message and press Enter.
 7. Voice: hold `N` during a battle. Voice is positional — nearby soldiers
    hear you, distant ones do not. Voice can be disabled in **Settings**.
+8. Death/respawn: if you go down, a medic can still revive you. Otherwise press
+   `SPAWN` in **Lobby**; after the host's countdown you spawn at your team base.
 
 > Voice uses Steam Voice and the Steam transport. LAN mode has no voice yet.
 
@@ -105,6 +108,21 @@ host-to-client packets ambiguously; that is not a valid end-to-end test.
 > Spacewar appid 480 is Valve’s test application. Use it only for a private
 > test with the free 0.0.5 demo. Do not use it for piracy, public releases or
 > commercial products. See `docs/STEAM.md` and `THIRD_PARTY_NOTICES.md`.
+
+## Death and respawn
+
+1. When your soldier goes down, the game’s native death/revive window plays; a
+   medic can still revive you during it.
+2. If you are not revived, open the **Lobby** tab and press `SPAWN`.
+3. A countdown starts. The host controls its length with `RespawnDelay` in
+   `DummyWar_MP.ini` (default `10` seconds, range 3–30).
+4. When it ends, the host spawns a new soldier at your team base, replicates
+   it, and you take control automatically.
+
+The countdown is host-authoritative and uses the mod’s own spawn path, so it
+works for host and clients in both Steam and LAN modes. If you do not press
+`SPAWN`, you stay in the spectator/death flow and can still be revived while
+downed.
 
 ## License
 

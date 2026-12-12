@@ -9,7 +9,7 @@ namespace DummyWar.Multiplayer
 {
     internal static class Plugin
     {
-        public const string PluginVersion = "0.9.4";
+        public const string PluginVersion = "0.9.5";
 
         public static int Port = 47821;
         public static string PlayerName = "Player";
@@ -41,6 +41,8 @@ namespace DummyWar.Multiplayer
         public static bool TestChat;
         public static bool UseSteam;
         public static bool VoiceChat = true;
+        public static bool DeployOnDeath = true;
+        public static int RespawnDelay = 10;
 
         private static readonly object logLock = new object();
         private static string baseDir;
@@ -115,6 +117,8 @@ namespace DummyWar.Multiplayer
                 if (values.TryGetValue("TestChat", out v) && bool.TryParse(v, out b)) TestChat = b;
                 if (values.TryGetValue("UseSteam", out v) && bool.TryParse(v, out b)) UseSteam = b;
                 if (values.TryGetValue("VoiceChat", out v) && bool.TryParse(v, out b)) VoiceChat = b;
+                if (values.TryGetValue("DeployOnDeath", out v) && bool.TryParse(v, out b)) DeployOnDeath = b;
+                if (values.TryGetValue("RespawnDelay", out v) && int.TryParse(v, out n)) RespawnDelay = Mathf.Clamp(n, 3, 30);
                 if (!File.Exists(path))
                 {
                     File.WriteAllText(path,
@@ -127,6 +131,8 @@ namespace DummyWar.Multiplayer
                         "ShowHud=" + ShowHud + "\n" +
                         "UseSteam=" + UseSteam + "\n" +
                         "VoiceChat=" + VoiceChat + "\n" +
+                        "DeployOnDeath=" + DeployOnDeath + "\n" +
+                        "RespawnDelay=" + RespawnDelay + "\n" +
                         "Verbose=False\n");
                 }
             }
@@ -150,6 +156,8 @@ namespace DummyWar.Multiplayer
                     "ShowHud=" + ShowHud + "\r\n" +
                     "UseSteam=" + UseSteam + "\r\n" +
                     "VoiceChat=" + VoiceChat + "\r\n" +
+                    "DeployOnDeath=" + DeployOnDeath + "\r\n" +
+                    "RespawnDelay=" + RespawnDelay + "\r\n" +
                     "Verbose=" + Verbose + "\r\n");
             }
             catch

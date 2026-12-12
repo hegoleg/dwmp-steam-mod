@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.9.5 — manual respawn with host countdown
+
+- Replaces 0.9.4 auto-possession with a manual, host-timed respawn.
+- Death keeps the native downed/revive window: a medic can still revive the
+  soldier, and the player stays in the death/spectator flow until choosing to
+  respawn.
+- New `SPAWN` button in the mod's **Lobby** tab starts a respawn countdown.
+- The host sets the delay with `RespawnDelay` in `DummyWar_MP.ini` (default
+  `10` seconds, range 3–30); the countdown is host-authoritative.
+- When the countdown ends, the host spawns a new soldier at the player's team
+  base, replicates it, and the player takes control automatically.
+- Works for host and clients in Steam and LAN modes; the mod uses its own spawn
+  path, so there is no Steam-only requirement.
+- If the player does not press `SPAWN`, they stay in the spectator/death flow
+  and can still be revived during the downed window.
+- Protocol version 14; the 0.9.4 package (protocol 13) is not compatible.
+
 ## 0.9.4 — proximity voice chat and death auto-respawn
 
 - Push-to-talk voice on `N` during a battle (`V` is the game's camera-view

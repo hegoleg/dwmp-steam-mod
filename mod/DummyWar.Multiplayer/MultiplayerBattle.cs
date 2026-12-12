@@ -1815,6 +1815,7 @@ namespace DummyWar.Multiplayer
             if (!battleActive)
             {
                 hadLivingPossession = false;
+                ClearDeployAvailability();
                 return;
             }
             if (Director != null)
@@ -1823,11 +1824,32 @@ namespace DummyWar.Multiplayer
                 if (possessed != null && possessed.Alive)
                 {
                     hadLivingPossession = true;
+                    if (LocalDeployAvailable)
+                    {
+                        ClearDeployAvailability();
+                    }
                 }
-                else if (hadLivingPossession)
+                else if (hadLivingPossession && !DeathScreenActive())
                 {
                     hadLivingPossession = false;
-                    if (Plugin.AutoPossess && !ManualRelease && !AutoPossessScheduled)
+                    if (Plugin.DeployOnDeath)
+                    {
+                        AutoPossessScheduled = false;
+                        if (!LocalDeployAvailable)
+                        {
+                            LocalDeployAvailable = true;
+                            localDeathAt = Time.unscaledTime;
+                            deployPanelOpened = false;
+                            spawnPending = false;
+                            hostSpawnAt = -1f;
+                            clientSpawnAt = -1f;
+                            pendingDeployId = -1;
+                            DeployStatus = "Press SPAWN. Host delay: "
+                                + Mathf.RoundToInt(RespawnDelay) + " s.";
+                            Plugin.Info("Local soldier dead; respawn available.");
+                        }
+                    }
+                    else if (Plugin.AutoPossess && !ManualRelease && !AutoPossessScheduled)
                     {
                         Plugin.Info("Local soldier is down; scheduling auto-possession.");
                         ScheduleAutoPossess(1.2f);
@@ -1868,6 +1890,288 @@ namespace DummyWar.Multiplayer
             }
         }
 
+        private bool DeathScreenActive()
+        {
+            DeathScreen screen = DeathScreen.Instance;
+            return screen != null && screen.Playing && screen.Remaining > 0f;
+        }
+
+        private void ClearDeployAvailability()
+        {
+            LocalDeployAvailable = false;
+            deployPanelOpened = false;
+            spawnPending = false;
+            hostSpawnAt = -1f;
+            clientSpawnAt = -1f;
+            pendingDeployId = -1;
+            DeployStatus = "";
+        }
+
+        private void FinishDeploy()
+        {
+            ClearDeployAvailability();
+            PanelOpen = false;
+        }
+
+        private void UpdateDeploy()
+        {
+            if (!battleActive)
+            {
+                for (int i = 0; i < Clients.Count; i++)
+                {
+                    if (Clients[i] != null) Clients[i].SpawnAt = -1f;
+                }
+                return;
+            }
+            if (LocalDeployAvailable && !deployPanelOpened &&
+                Time.unscaledTime >= localDeathAt + 0.5f)
+            {
+                deployPanelOpened = true;
+                PanelOpen = true;
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                SetTab(1);
+            }
+            if (IsHost)
+            {
+                UpdateHostSpawns();
+            }
+            if (spawnPending && IsHost && hostSpawnAt > 0f)
+            {
+                float left = hostSpawnAt - Time.unscaledTime;
+                DeployStatus = left > 0f
+                    ? "Spawning in " + Mathf.CeilToInt(left) + " s..."
+                    : "Spawning...";
+            }
+            if (spawnPending && !IsHost && clientSpawnAt > 0f)
+            {
+                float left = clientSpawnAt - Time.unscaledTime;
+                DeployStatus = left > 0f
+                    ? "Spawning in " + Mathf.CeilToInt(left) + " s..."
+                    : "Spawning...";
+            }
+            if (pendingDeployId <= 0 || Time.unscaledTime < nextPendingDeployCheck)
+            {
+                return;
+            }
+            nextPendingDeployCheck = Time.unscaledTime + 0.2f;
+            if (Time.unscaledTime > pendingDeployUntil)
+            {
+                pendingDeployId = -1;
+                spawnPending = false;
+                DeployStatus = "Spawn timed out. Press SPAWN to try again.";
+                PanelOpen = true;
+                SetTab(1);
+                return;
+            }
+            if (Director == null)
+            {
+                return;
+            }
+            CombatBrain brain;
+            if (!BrainsById.TryGetValue(pendingDeployId, out brain) || brain == null || !brain.Alive)
+            {
+                return;
+            }
+            Director.Possess(brain);
+            if (Director.Possessed == brain)
+            {
+                int id = pendingDeployId;
+                FinishDeploy();
+                DeployStatus = "Spawned unit " + id + ".";
+                Plugin.Info("Respawned and possessed net id " + id);
+            }
+        }
+
+        private void UpdateHostSpawns()
+        {
+            if (hostSpawnAt > 0f && Time.unscaledTime >= hostSpawnAt)
+            {
+                hostSpawnAt = -1f;
+                spawnPending = false;
+                CombatBrain brain = SpawnRespawnUnit(LocalSide, BaseDeployPoint(LocalSide));
+                if (brain == null)
+                {
+                    DeployStatus = "Spawn failed. Press SPAWN to try again.";
+                    PanelOpen = true;
+                    SetTab(1);
+                }
+                else
+                {
+                    EnsureBrainIds();
+                    int id = GetBrainId(brain);
+                    SendDescriptorsAndSnapshot();
+                    Director.Possess(brain);
+                    DeployStatus = "Spawned " + brain.name + ".";
+                    SetStatus("Spawned " + brain.name + ".");
+                    Plugin.Info("Host respawned as " + brain.name + " net " + id);
+                    FinishDeploy();
+                }
+            }
+            for (int i = 0; i < Clients.Count; i++)
+            {
+                ClientSession client = Clients[i];
+                if (client == null || client.SpawnAt <= 0f ||
+                    Time.unscaledTime < client.SpawnAt)
+                {
+                    continue;
+                }
+                client.SpawnAt = -1f;
+                CombatBrain brain = SpawnRespawnUnit(client.Side, BaseDeployPoint(client.Side));
+                if (brain == null)
+                {
+                    SendDeployResult(client, false, -1, "Spawn failed or soldier limit reached.");
+                    continue;
+                }
+                EnsureBrainIds();
+                int id = GetBrainId(brain);
+                SendDescriptorsAndSnapshot();
+                SendDeployResult(client, true, id, brain.name);
+                Plugin.Info("Respawn: " + client.Name + " spawned " + brain.name + " net " + id);
+            }
+        }
+
+        private Vector3 BaseDeployPoint(int team)
+        {
+            BattleDirector director = Director;
+            return director != null ? director.BasePoint(team) : Vector3.zero;
+        }
+
+        private CombatBrain SpawnRespawnUnit(int team, Vector3 point)
+        {
+            BattleDirector director = Director;
+            if (director == null)
+            {
+                return null;
+            }
+            TeamRoster roster = director.RosterOf(team);
+            if (roster != null && roster.Units != null && roster.Units.Count > 0)
+            {
+                return director.SpawnUnit(team, 0, point);
+            }
+            return director.Spawn(team, point);
+        }
+
+        internal void StartRespawnCountdown()
+        {
+            if (!LocalDeployAvailable || spawnPending || !battleActive)
+            {
+                return;
+            }
+            if (IsHost)
+            {
+                hostSpawnAt = Time.unscaledTime + RespawnDelay;
+                spawnPending = true;
+                DeployStatus = "Spawning in " + Mathf.CeilToInt(RespawnDelay) + " s...";
+                return;
+            }
+            if (IsClient)
+            {
+                spawnPending = true;
+                DeployStatus = "Requesting spawn...";
+                bool sent = Send(MsgType.Deploy, w => { });
+                if (!sent)
+                {
+                    spawnPending = false;
+                    DeployStatus = "Could not send the spawn request.";
+                }
+            }
+        }
+
+        private void HandleDeployPending(BinaryReader r)
+        {
+            RespawnDelay = Mathf.Clamp(r.ReadSingle(), 3f, 30f);
+            clientSpawnAt = Time.unscaledTime + RespawnDelay;
+            spawnPending = true;
+            DeployStatus = "Spawning in " + Mathf.CeilToInt(RespawnDelay) + " s...";
+        }
+
+        private void HandleDeployResult(BinaryReader r)
+        {
+            bool success = r.ReadBoolean();
+            int id = r.ReadInt32();
+            string message = r.ReadString();
+            spawnPending = false;
+            clientSpawnAt = -1f;
+            if (!success)
+            {
+                DeployStatus = message;
+                SetStatus("Spawn failed: " + message);
+                PanelOpen = true;
+                SetTab(1);
+                return;
+            }
+            pendingDeployId = id;
+            pendingDeployUntil = Time.unscaledTime + 8f;
+            nextPendingDeployCheck = 0f;
+            DeployStatus = "Spawned " + message + "; syncing...";
+            SetStatus("Spawned " + message + "; syncing...");
+        }
+
+        private void HandleDeployRequest(ClientSession from, BinaryReader r)
+        {
+            if (!IsHost || from == null)
+            {
+                return;
+            }
+            if (from.SpawnAt > 0f)
+            {
+                SendDeployResult(from, false, -1, "A spawn is already pending.");
+                return;
+            }
+            if (from.ControlledId > 0)
+            {
+                CombatBrain current;
+                if (BrainsById.TryGetValue(from.ControlledId, out current) &&
+                    current != null && current.Alive)
+                {
+                    SendDeployResult(from, false, -1, "You are still alive.");
+                    return;
+                }
+            }
+            from.SpawnAt = Time.unscaledTime + RespawnDelay;
+            SendTo(from, MsgType.DeployPending, w => w.Write(RespawnDelay));
+            Plugin.Info("Respawn pending for " + from.Name + " in " + RespawnDelay + " s");
+        }
+
+        private void SendDeployResult(ClientSession to, bool success, int id, string message)
+        {
+            SendTo(to, MsgType.DeployResult, w =>
+            {
+                w.Write(success);
+                w.Write(id);
+                Wire.WriteString(w, message);
+            });
+        }
+
+        private void BroadcastRespawnConfig()
+        {
+            if (!IsHost)
+            {
+                return;
+            }
+            for (int i = 0; i < Clients.Count; i++)
+            {
+                ClientSession client = Clients[i];
+                if (client != null)
+                {
+                    SendTo(client, MsgType.RespawnConfig, w => w.Write(RespawnDelay));
+                }
+            }
+        }
+
+        internal void AdjustRespawnDelay(int delta)
+        {
+            if (!IsHost)
+            {
+                return;
+            }
+            RespawnDelay = Mathf.Clamp(RespawnDelay + delta, 3f, 30f);
+            Plugin.RespawnDelay = Mathf.RoundToInt(RespawnDelay);
+            Plugin.SaveConfig();
+            BroadcastRespawnConfig();
+            SetStatus("Respawn delay: " + Mathf.RoundToInt(RespawnDelay) + " s.");
+        }
         private void ScheduleAutoPossess(float delay)
         {
             AutoPossessScheduled = true;

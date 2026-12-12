@@ -51,7 +51,11 @@ namespace DummyWar.Multiplayer
         PlayerList = 38,
         Kick = 39,
         YourSide = 40,
-        Voice = 41
+        Voice = 41,
+        Deploy = 42,
+        DeployResult = 43,
+        DeployPending = 44,
+        RespawnConfig = 45
     }
 
     internal struct NetMessage

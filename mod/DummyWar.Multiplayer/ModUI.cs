@@ -48,6 +48,15 @@ namespace DummyWar.Multiplayer
         private GameObject uiHostRoot;
         private GameObject uiClientRoot;
 
+        // Lobby respawn
+        private GameObject uiDeployRoot;
+        private UIKit.ButtonParts uiDeploySpawn;
+        private Text uiDeployStatus;
+        private Text uiDeployDelay;
+        private UIKit.ButtonParts uiRespawnMinus;
+        private UIKit.ButtonParts uiRespawnPlus;
+        private Text uiRespawnValue;
+
         private Text uiMapValue;
         private UIKit.ButtonParts uiMapPrev;
         private UIKit.ButtonParts uiMapNext;
@@ -332,6 +341,7 @@ namespace DummyWar.Multiplayer
 
             BuildHostControls(root);
             BuildClientControls(root);
+            BuildRespawnControls(root);
         }
 
         private void BuildHostControls(RectTransform root)
@@ -398,6 +408,22 @@ namespace DummyWar.Multiplayer
                 SendScenarioNow, 12);
             UIKit.Place((RectTransform)uiResend.Button.transform, new Vector2(0f, 1f),
                 new Vector2(642f, -390f), new Vector2(200f, 32f));
+
+            Text respawnLabel = UIKit.Label(host, "RESPAWN DELAY", 11, UIKit.Muted);
+            UIKit.Place(respawnLabel.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -428f),
+                new Vector2(200f, 16f));
+            uiRespawnMinus = UIKit.MakeButton(host, "-", "back", UIKit.PanelLight,
+                () => AdjustRespawnDelay(-1), 14);
+            UIKit.Place((RectTransform)uiRespawnMinus.Button.transform, new Vector2(0f, 1f),
+                new Vector2(430f, -446f), new Vector2(44f, 30f));
+            uiRespawnValue = UIKit.Label(host, "RESPAWN DELAY: 10 s", 12, UIKit.Text,
+                TextAnchor.MiddleCenter, true);
+            UIKit.Place(uiRespawnValue.rectTransform, new Vector2(0f, 1f),
+                new Vector2(482f, -446f), new Vector2(308f, 30f));
+            uiRespawnPlus = UIKit.MakeButton(host, "+", "next", UIKit.PanelLight,
+                () => AdjustRespawnDelay(1), 14);
+            UIKit.Place((RectTransform)uiRespawnPlus.Button.transform, new Vector2(0f, 1f),
+                new Vector2(798f, -446f), new Vector2(44f, 30f));
         }
 
         private void BuildClientControls(RectTransform root)
@@ -460,6 +486,51 @@ namespace DummyWar.Multiplayer
             uiClientControlling = UIKit.Label(client, "", 11, UIKit.Muted, TextAnchor.MiddleLeft);
             UIKit.Place(uiClientControlling.rectTransform, new Vector2(0f, 1f),
                 new Vector2(430f, -406f), new Vector2(412f, 20f));
+        }
+
+        private void BuildRespawnControls(RectTransform root)
+        {
+            RectTransform deploy = UIKit.Node(root, "Respawn");
+            UIKit.Fill(deploy);
+            uiDeployRoot = deploy.gameObject;
+
+            Text title = UIKit.Label(deploy, "RESPAWN", 15, UIKit.Accent,
+                TextAnchor.MiddleLeft, true);
+            UIKit.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -100f),
+                new Vector2(412f, 22f));
+
+            Text blurb = UIKit.Label(deploy,
+                "You are dead. Press SPAWN; the host's timer starts, then you spawn automatically at your base.",
+                12, UIKit.Muted, TextAnchor.UpperLeft);
+            blurb.horizontalOverflow = HorizontalWrapMode.Wrap;
+            blurb.verticalOverflow = VerticalWrapMode.Truncate;
+            UIKit.Place(blurb.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -132f),
+                new Vector2(412f, 60f));
+
+            uiDeploySpawn = UIKit.MakeButton(deploy, "SPAWN", "play", UIKit.Good,
+                StartRespawnCountdown, 14);
+            UIKit.Place((RectTransform)uiDeploySpawn.Button.transform, new Vector2(0f, 1f),
+                new Vector2(430f, -206f), new Vector2(412f, 44f));
+
+            uiDeployStatus = UIKit.Label(deploy, "", 13, UIKit.Text, TextAnchor.UpperLeft);
+            uiDeployStatus.horizontalOverflow = HorizontalWrapMode.Wrap;
+            uiDeployStatus.verticalOverflow = VerticalWrapMode.Truncate;
+            UIKit.Place(uiDeployStatus.rectTransform, new Vector2(0f, 1f),
+                new Vector2(430f, -260f), new Vector2(412f, 48f));
+
+            uiDeployDelay = UIKit.Label(deploy, "Host respawn delay: 10 s", 12, UIKit.Muted);
+            UIKit.Place(uiDeployDelay.rectTransform, new Vector2(0f, 1f),
+                new Vector2(430f, -318f), new Vector2(412f, 24f));
+
+            Text hint = UIKit.Label(deploy,
+                "The host controls the delay. Spawning is confirmed by the host, then the new soldier is synchronized.",
+                11, UIKit.Muted, TextAnchor.UpperLeft);
+            hint.horizontalOverflow = HorizontalWrapMode.Wrap;
+            hint.verticalOverflow = VerticalWrapMode.Truncate;
+            UIKit.Place(hint.rectTransform, new Vector2(0f, 1f), new Vector2(430f, -350f),
+                new Vector2(412f, 60f));
+
+            deploy.gameObject.SetActive(false);
         }
 
         private void BuildChatTab()
@@ -859,8 +930,10 @@ namespace DummyWar.Multiplayer
 
         private void RefreshLobbyTab(bool host, bool client, bool inRoom)
         {
-            if (uiHostRoot != null) uiHostRoot.SetActive(host);
-            if (uiClientRoot != null) uiClientRoot.SetActive(client);
+            bool respawn = LocalDeployAvailable && battleActive;
+            if (uiDeployRoot != null) uiDeployRoot.SetActive(respawn);
+            if (uiHostRoot != null) uiHostRoot.SetActive(host && !respawn);
+            if (uiClientRoot != null) uiClientRoot.SetActive(client && !respawn);
             if (uiLobbyIdle != null) uiLobbyIdle.gameObject.SetActive(!inRoom);
             if (uiLobbyDisconnect != null) uiLobbyDisconnect.Button.gameObject.SetActive(inRoom);
             if (uiLobbyPlayers != null) uiLobbyPlayers.text = BuildPlayerListText();
@@ -871,7 +944,11 @@ namespace DummyWar.Multiplayer
             }
             if (uiLobbyRole != null)
             {
-                if (host)
+                if (respawn)
+                {
+                    uiLobbyRole.text = "RESPAWN · you are dead";
+                }
+                else if (host)
                 {
                     uiLobbyRole.text = "HOST · " + (string.IsNullOrEmpty(RoomName) ? "room" : RoomName);
                 }
@@ -886,7 +963,11 @@ namespace DummyWar.Multiplayer
             }
             if (uiLobbyAddress != null)
             {
-                if (host)
+                if (respawn)
+                {
+                    uiLobbyAddress.text = "Spawning at your base after the host's timer.";
+                }
+                else if (host)
                 {
                     uiLobbyAddress.text = UseSteam
                         ? "SteamID64 " + SteamTransport.LocalSteamId
@@ -905,11 +986,29 @@ namespace DummyWar.Multiplayer
             }
             if (uiCopySteam != null)
             {
-                uiCopySteam.Button.gameObject.SetActive(host && UseSteam);
+                uiCopySteam.Button.gameObject.SetActive(host && UseSteam && !respawn);
                 uiCopySteam.Button.interactable = SteamTransport.LocalSteamId != 0;
             }
 
-            if (host)
+            if (respawn)
+            {
+                if (uiDeploySpawn != null)
+                {
+                    uiDeploySpawn.Button.interactable = !SpawnPending;
+                    uiDeploySpawn.Label.text = SpawnPending ? "SPAWNING..." : "SPAWN";
+                }
+                if (uiDeployStatus != null)
+                {
+                    uiDeployStatus.text = DeployStatus ?? "";
+                }
+                if (uiDeployDelay != null)
+                {
+                    uiDeployDelay.text = "Host respawn delay: "
+                        + Mathf.RoundToInt(RespawnDelay) + " s";
+                }
+            }
+
+            if (host && !respawn)
             {
                 bool inEditor = Editor != null && IsBattleMap(CurrentScene);
                 if (uiMapValue != null) uiMapValue.text = MapName(SelectedMap);
@@ -950,9 +1049,22 @@ namespace DummyWar.Multiplayer
                 {
                     uiResend.Button.gameObject.SetActive(inEditor);
                 }
+                if (uiRespawnValue != null)
+                {
+                    uiRespawnValue.text = "RESPAWN DELAY: "
+                        + Mathf.RoundToInt(RespawnDelay) + " s";
+                }
+                if (uiRespawnMinus != null)
+                {
+                    uiRespawnMinus.Button.interactable = RespawnDelay > 3f;
+                }
+                if (uiRespawnPlus != null)
+                {
+                    uiRespawnPlus.Button.interactable = RespawnDelay < 30f;
+                }
             }
 
-            if (client)
+            if (client && !respawn)
             {
                 if (uiClientHost != null)
                 {
