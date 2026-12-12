@@ -14,7 +14,7 @@ namespace DummyWar.Multiplayer
         internal const string VersionUrl =
             "https://api.github.com/repos/hegoleg/dwmp-steam-mod/contents/version.txt";
         internal const string DownloadUrl =
-            "https://drive.google.com/drive/folders/1_tVuov_zYA7R1aBtWLb29fkPkee0gMbE";
+            "https://drive.google.com/drive/folders/1dUxTxGMqJLADYQ1-LWcRRwUyV-SKT7nC";
 
         internal static bool Checked;
         internal static bool UpdateAvailable;
