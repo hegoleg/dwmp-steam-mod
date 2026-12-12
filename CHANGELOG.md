@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.13 — clients no longer wait in the menu
+
+- Fixed the host/client deadlock when the client connected while the host was
+  still loading the battle map: `SendWelcome` skipped `StartBattle` because
+  the host editor was not ready, and the host then waited for `SceneReady`
+  forever. When the host editor becomes ready it now sends `StartBattle` to
+  every connected client that has not loaded the map yet.
+- Protocol stays 20; 0.9.12 clients can connect, but both machines should
+  update for the fix.
+
 ## 0.9.12 — chunked snapshots, smoother movement, less GC
 
 - Snapshots are split into 1000-byte chunks and sent as Steam unreliable

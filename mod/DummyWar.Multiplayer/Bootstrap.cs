@@ -9,7 +9,7 @@ namespace DummyWar.Multiplayer
 {
     internal static class Plugin
     {
-        public const string PluginVersion = "0.9.12";
+        public const string PluginVersion = "0.9.13";
 
         public static int Port = 47821;
         public static string PlayerName = "Player";

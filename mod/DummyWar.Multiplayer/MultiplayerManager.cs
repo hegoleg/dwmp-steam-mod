@@ -452,6 +452,21 @@ namespace DummyWar.Multiplayer
                 catch
                 {
                 }
+                // A client can connect while the host is still loading the
+                // battle map. SendStartBattle was skipped in SendWelcome
+                // because Editor was null, so send it now or the client waits
+                // in the menu forever while the host waits for SceneReady.
+                if (Connected && Clients.Count > 0)
+                {
+                    for (int i = 0; i < Clients.Count; i++)
+                    {
+                        ClientSession c = Clients[i];
+                        if (c != null && !c.SceneReady)
+                        {
+                            SendStartBattle(c);
+                        }
+                    }
+                }
                 if (!GameAccess.Editing(Editor))
                 {
                     OnHostFightStarted();
