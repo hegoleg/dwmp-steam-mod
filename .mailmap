@@ -1,3 +1,3 @@
-# Map the old local author identity to the current GitHub-linked identity.
-hego <185593994+hegoleg@users.noreply.github.com> <Egor@users.noreply.github.com>
-hego <185593994+hegoleg@users.noreply.github.com> Egor <Egor@users.noreply.github.com>
+# Canonical author for this fork.
+hego <hego.leg11@gmail.com> <185593994+hegoleg@users.noreply.github.com>
+hego <hego.leg11@gmail.com> <Egor@users.noreply.github.com>
