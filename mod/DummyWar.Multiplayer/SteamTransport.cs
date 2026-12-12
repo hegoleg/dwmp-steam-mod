@@ -55,11 +55,11 @@ namespace DummyWar.Multiplayer
             {
                 Buffer.BlockCopy(payload, 0, frame, 5, length);
             }
-            // State that is replaced every tick must not sit behind Steam's
-            // reliable retransmit queue: one lost packet would otherwise stall
-            // movement, snapshots and voice until it is resent.
-            bool reliable = type != MsgType.Snapshot &&
-                type != MsgType.Voice &&
+            // Steam's legacy P2P unreliable packets are limited to 1200 bytes.
+            // Snapshots are several KB, so they must use the reliable channel
+            // (Steam fragments and reassembles them). Input, voice and ping are
+            // small and stay unreliable so a lost packet never blocks them.
+            bool reliable = type != MsgType.Voice &&
                 type != MsgType.Ping &&
                 type != MsgType.Pong &&
                 type != MsgType.ClientInput &&

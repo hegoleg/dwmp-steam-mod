@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.11 — snapshots fit Steam's P2P transport
+
+- Root cause of the endless "the battle is still synchronizing": Steam's
+  legacy P2P **unreliable** packets are limited to 1200 bytes, but a snapshot
+  is several KB. Since 0.9.8 the snapshots were sent unreliably, so Steam
+  rejected them and the host retried them forever.
+- Snapshots are back on the **reliable** Steam channel (Steam fragments and
+  reassembles them). Input, voice and ping remain unreliable no-delay, so a
+  lost input packet still cannot block movement.
+- Snapshot objects remain isolated per unit/vehicle/world object, and the
+  host still starts sending after 5 s even if a client has not acknowledged.
+- Protocol version 19; 0.9.10 clients are not compatible.
+
 ## 0.9.10 — snapshots start even when a client is slow
 
 - The host no longer waits forever for every client to acknowledge

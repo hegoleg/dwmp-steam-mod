@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -41,7 +41,7 @@ namespace DummyWar.Multiplayer
     [DefaultExecutionOrder(50)]
     internal sealed partial class MultiplayerManager : MonoBehaviour
     {
-        public const int ProtocolVersion = 18;
+        public const int ProtocolVersion = 19;
         public const int MaxClients = 5; // the host plus five clients = six players
 
         public static MultiplayerManager Instance { get; private set; }
@@ -1929,8 +1929,8 @@ namespace DummyWar.Multiplayer
 
         internal void OnUpdateAvailable(string latest)
         {
-            SetStatus("Доступно обновление мода: " + latest + ". Скачать: " + UpdateChecker.DownloadUrl);
-            Notice("Обновление мода: " + latest + ". Скачать: " + UpdateChecker.DownloadUrl);
+            SetStatus("Р”РѕСЃС‚СѓРїРЅРѕ РѕР±РЅРѕРІР»РµРЅРёРµ РјРѕРґР°: " + latest + ". РЎРєР°С‡Р°С‚СЊ: " + UpdateChecker.DownloadUrl);
+            Notice("РћР±РЅРѕРІР»РµРЅРёРµ РјРѕРґР°: " + latest + ". РЎРєР°С‡Р°С‚СЊ: " + UpdateChecker.DownloadUrl);
         }
 
         internal void Notice(string text)

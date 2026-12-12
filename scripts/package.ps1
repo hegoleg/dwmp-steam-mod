@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
     [string]$GameDir,
     [Parameter(Mandatory = $true)]
@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$SteamApi64,
     [string]$Configuration = "Release",
-    [string]$Version = "0.9.10",
+    [string]$Version = "0.9.11",
     [string]$OutDir = ""
 )
 

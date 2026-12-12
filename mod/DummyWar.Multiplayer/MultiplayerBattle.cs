@@ -3069,7 +3069,14 @@ namespace DummyWar.Multiplayer
                 }
                 cars.Add(vstate);
             }
-            ReadWorldObjects(r);
+            try
+            {
+                ReadWorldObjects(r);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Error("ReadWorldObjects failed: " + ex);
+            }
 
             ApplyVehicleSnapshots(cars, capturedAt, interval);
             for (int i = 0; i < states.Count; i++)
@@ -3080,19 +3087,26 @@ namespace DummyWar.Multiplayer
                 {
                     continue;
                 }
-                ReplicaUnit replica;
-                if (!Replicas.TryGetValue(s.Id, out replica) || replica == null)
+                try
                 {
-                    replica = brain.gameObject.GetComponent<ReplicaUnit>();
-                    if (replica == null)
+                    ReplicaUnit replica;
+                    if (!Replicas.TryGetValue(s.Id, out replica) || replica == null)
                     {
-                        replica = brain.gameObject.AddComponent<ReplicaUnit>();
-                        replica.Init(brain);
+                        replica = brain.gameObject.GetComponent<ReplicaUnit>();
+                        if (replica == null)
+                        {
+                            replica = brain.gameObject.AddComponent<ReplicaUnit>();
+                            replica.Init(brain);
+                        }
+                        Replicas[s.Id] = replica;
                     }
-                    Replicas[s.Id] = replica;
+                    replica.SetLocalControl(s.Id == LocalPossessedId && s.Alive);
+                    replica.Apply(s);
                 }
-                replica.SetLocalControl(s.Id == LocalPossessedId && s.Alive);
-                replica.Apply(s);
+                catch (Exception ex)
+                {
+                    Plugin.Error("Apply unit " + s.Id + " (" + brain.name + ") failed: " + ex);
+                }
             }
             LastSnapshotAt = Time.unscaledTime;
             SnapshotCount++;
@@ -3119,10 +3133,17 @@ namespace DummyWar.Multiplayer
         {
             foreach (VehicleState state in cars)
             {
-                if (VehiclesById.TryGetValue(state.Id, out Vehicle car) && car &&
-                    car.TryGetComponent(out ReplicaVehicle replica))
+                try
                 {
-                    replica.Apply(state, capturedAt, interval);
+                    if (VehiclesById.TryGetValue(state.Id, out Vehicle car) && car &&
+                        car.TryGetComponent(out ReplicaVehicle replica))
+                    {
+                        replica.Apply(state, capturedAt, interval);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Error("Apply vehicle " + state.Id + " failed: " + ex);
                 }
             }
         }
