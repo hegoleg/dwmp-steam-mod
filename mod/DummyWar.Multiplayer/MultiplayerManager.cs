@@ -1591,6 +1591,14 @@ namespace DummyWar.Multiplayer
 
         private void HandleMessage(ClientSession from, NetMessage msg)
         {
+            if (msg.Type == MsgType.FightStarted || msg.Type == MsgType.BattleReady ||
+                msg.Type == MsgType.Resync)
+            {
+                Plugin.Info("Msg " + msg.Type + " received: from=" +
+                    (from != null ? from.Name : "host") + " len=" +
+                    (msg.Payload != null ? msg.Payload.Length : 0) +
+                    " role=" + (IsHost ? "host" : IsClient ? "client" : "none"));
+            }
             using (MemoryStream ms = new MemoryStream(msg.Payload ?? Array.Empty<byte>()))
             using (BinaryReader r = new BinaryReader(ms, Encoding.UTF8))
             {
@@ -1998,6 +2006,9 @@ namespace DummyWar.Multiplayer
             int revision = r.ReadInt32();
             if (!battleActive || revision != announcedFightRevision || from.BattleReady)
             {
+                Plugin.Info("BattleReady ignored: from=" + from.Name + " rev=" + revision +
+                    " announced=" + announcedFightRevision + " active=" + battleActive +
+                    " already=" + from.BattleReady);
                 return;
             }
             if (Plugin.TestBlockBattleReady > 0 &&

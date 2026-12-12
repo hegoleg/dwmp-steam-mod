@@ -55,7 +55,13 @@ namespace DummyWar.Multiplayer
             {
                 return SendSnapshot(payload, length);
             }
-            return EnqueueFrame(type, payload, length, IsUnreliable(type));
+            bool queued = EnqueueFrame(type, payload, length, IsUnreliable(type));
+            if (type == MsgType.FightStarted)
+            {
+                Plugin.Info("SteamPeer.Send FightStarted len=" + length + " queued=" + queued +
+                    " outbox=" + outbox.Count + " remote=" + remoteId);
+            }
+            return queued;
         }
 
         /// <summary>
@@ -196,6 +202,19 @@ namespace DummyWar.Multiplayer
                     // Only this chunk is requeued; its siblings may already be
                     // in flight and retrying the whole snapshot would multiply
                     // traffic on an unreliable channel.
+                    if (outgoing.Frame.Length >= 5)
+                    {
+                        MsgType failedType = (MsgType)outgoing.Frame[4];
+                        int failedLen = outgoing.Frame[0] | (outgoing.Frame[1] << 8) |
+                            (outgoing.Frame[2] << 16) | (outgoing.Frame[3] << 24);
+                        if (failedType == MsgType.FightStarted || failedType == MsgType.Scenario ||
+                            failedType == MsgType.StartBattle || failedType == MsgType.BattleReady ||
+                            failedType == MsgType.Ready)
+                        {
+                            Plugin.Warn("SteamPeer.Send failed: type=" + failedType + " len=" +
+                                failedLen + " reliable=" + outgoing.Reliable + " remote=" + remoteId);
+                        }
+                    }
                     outbox.Enqueue(outgoing);
                     return;
                 }

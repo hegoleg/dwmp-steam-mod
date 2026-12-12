@@ -1157,7 +1157,7 @@ namespace DummyWar.Multiplayer
                 SendYourSide(c);
                 c.BattleReady = false;
             }
-            Send(MsgType.FightStarted, w =>
+            bool queued = Send(MsgType.FightStarted, w =>
             {
                 w.Write(rev);
                 w.Write(max);
@@ -1176,7 +1176,9 @@ namespace DummyWar.Multiplayer
             hostPossessDirty = true;
             clientBattleReady = false;
             NextSnapshotAt = 0f;
-            Plugin.Info("FightStarted -> " + Clients.Count + " client(s) (" + data.Entries.Count + " entries, mid=" + midBattle + ")");
+            Plugin.Info("FightStarted -> " + Clients.Count + " client(s) (" + data.Entries.Count +
+                " entries, mid=" + midBattle + ", rev=" + rev + ", bytes=" + content.Length +
+                ", queued=" + queued + ")");
         }
 
         private void ResendFightStarted(ClientSession to)
@@ -1185,7 +1187,7 @@ namespace DummyWar.Multiplayer
             {
                 return;
             }
-            SendTo(to, MsgType.FightStarted, w =>
+            bool sentFight = SendTo(to, MsgType.FightStarted, w =>
             {
                 w.Write(announcedFightRevision);
                 w.Write(lastFightMax);
@@ -1196,9 +1198,10 @@ namespace DummyWar.Multiplayer
             });
             // The client may already have applied this revision, in which case
             // FightStarted is ignored. Resync asks it to acknowledge anyway.
-            SendTo(to, MsgType.Resync, w => { });
+            bool sentResync = SendTo(to, MsgType.Resync, w => { });
             Plugin.Info("Resent fight start revision " + announcedFightRevision +
-                " to " + to.Name);
+                " to " + to.Name + " (fight=" + sentFight + ", resync=" + sentResync +
+                ", bytes=" + lastFightContent.Length + ")");
         }
 
         internal void UpdateBattleSyncRetry()
@@ -1311,12 +1314,15 @@ namespace DummyWar.Multiplayer
 
         private void HandleResync()
         {
+            Plugin.Info("Resync received: client battleActive=" + battleActive +
+                " applied=" + appliedFightRevision);
             if (!IsClient || !battleActive)
             {
                 return;
             }
-            Send(MsgType.BattleReady, w => w.Write(appliedFightRevision));
-            Plugin.Info("Resync: sent BattleReady revision " + appliedFightRevision);
+            bool sent = Send(MsgType.BattleReady, w => w.Write(appliedFightRevision));
+            Plugin.Info("Resync: sent BattleReady revision " + appliedFightRevision +
+                " result=" + sent);
         }
 
         private void HandleFightStarted(BinaryReader r)
@@ -1331,6 +1337,9 @@ namespace DummyWar.Multiplayer
             int mode = r.ReadInt32();
             int length = r.ReadInt32();
             byte[] content = r.ReadBytes(length);
+            Plugin.Info("HandleFightStarted rev=" + rev + " max=" + max + " len=" + length +
+                " received=" + content.Length + " battleActive=" + battleActive +
+                " applied=" + appliedFightRevision + " editor=" + (Editor != null));
             ModeChoice = (SessionGameMode)mode;
             if (Editor == null)
             {

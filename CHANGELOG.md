@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.18 — diagnostics for the missing FightStarted
+
+- No gameplay or wire-protocol changes. Protocol stays 20.
+- The host now logs the `FightStarted` send result (`queued`), revision,
+  payload size and client count.
+- `SteamPeer` logs `SendP2PPacket` failures for `FightStarted`, `Scenario`,
+  `StartBattle`, `BattleReady` and `Ready`, including payload size and remote
+  SteamID.
+- The client logs receipt of `FightStarted`, `BattleReady` and `Resync`, plus
+  the values of `battleActive`, `appliedFightRevision` and `Editor`.
+- The host logs ignored `BattleReady` messages with the received revision and
+  the announced revision.
+- Purpose: determine whether the host fails to send `FightStarted`, Steam P2P
+  drops it, or the client receives it and rejects it.
+
 ## 0.9.17 — automatic map load via PlayerList
 
 - The host appends a small `host-in-battle + map` hint to `PlayerList`.
