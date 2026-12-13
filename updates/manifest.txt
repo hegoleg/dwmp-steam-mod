@@ -1,4 +1,4 @@
-version=0.9.21
+version=0.9.22
 file=DWMP-Steam-Mod-update.zip
-sha256=5041E01942F46D4EEE606B05A6700DC4B9BD46FA1B9AC29A24B74DCDF0D7185C
+sha256=695C3A029DC00135AF93C02FDF24292E9EDE4385231CA5052C4D595BAC78C5BA
 url=https://raw.githubusercontent.com/hegoleg/dwmp-steam-mod/main/updates/DWMP-Steam-Mod-update.zip

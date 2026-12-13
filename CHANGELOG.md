@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.9.22 — global online count for non-member lobbies
+
+- Fixed the global counter showing `1 online` on every PC. Steam's
+  `GetLobbyOwner` returns `0` for a lobby the local user has not joined, so
+  every other presence lobby was silently dropped. Presence now reads the
+  public `owner` metadata first, falls back to `GetLobbyOwner` and the local
+  SteamID, counts unresolved lobbies by lobby ID, and deduplicates by owner.
+- Added Steam appid diagnostics: logs `Steam appid`, the working directory and
+  `steam_appid.txt`; warns when the appid is not 480. Lobby lists are per app
+  id, so two PCs on different app ids cannot see each other.
+- Room discovery also reads the public `owner` metadata before
+  `GetLobbyOwner`, so room owner names/SteamIDs are correct while browsing.
+- Added a 128-result cap to the room lobby-list request.
+- Protocol stays 20; 0.9.20, 0.9.21 and 0.9.22 clients can play together. A
+  fixed client counts old 0.9.21 presence lobbies, but an old client still
+  shows `1` until it is updated.
+
 ## 0.9.21 — global online presence
 
 - Every running Steam mod instance now creates a small public presence lobby

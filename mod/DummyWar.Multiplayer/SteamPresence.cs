@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Text;
 using UnityEngine;
 
 namespace DummyWar.Multiplayer
@@ -8,14 +9,16 @@ namespace DummyWar.Multiplayer
     internal sealed class OnlinePlayer
     {
         public ulong SteamId;
+        public ulong LobbyId;
         public bool IsSelf => SteamId != 0 && SteamId == SteamTransport.LocalSteamId;
     }
 
     /// <summary>
-    /// One small public presence lobby per running mod. Only the lobby count is
-    /// used: no player names or battle state are published. The lobby uses a
-    /// separate `game` value, so the room browser and older clients never see
-    /// it.
+    /// One small public presence lobby per running mod. The Online tab only
+    /// needs the number of these lobbies; the public `owner` metadata is used
+    /// to count each client once. No player names or battle state are
+    /// published. The lobby uses a separate `game` value, so the room browser
+    /// and older clients never see it.
     /// </summary>
     internal static class SteamPresence
     {
@@ -30,9 +33,11 @@ namespace DummyWar.Multiplayer
         private static ulong pendingListCall;
         private static bool creating;
         private static bool searching;
+        private static bool filterLogged;
         private static float nextInitAt;
         private static float nextCreateAt;
         private static float nextListAt;
+        private static string lastListSummary = "";
         private static string status = "Online presence is off";
 
         internal static readonly List<OnlinePlayer> Players = new List<OnlinePlayer>();
@@ -46,21 +51,24 @@ namespace DummyWar.Multiplayer
             get
             {
                 int count = Players.Count;
-                if (presenceLobby != 0)
+                if (SteamLobby.Ready && !HasSelf())
                 {
-                    bool self = false;
-                    for (int i = 0; i < Players.Count; i++)
-                    {
-                        if (Players[i].IsSelf)
-                        {
-                            self = true;
-                            break;
-                        }
-                    }
-                    if (!self) count++;
+                    count++;
                 }
                 return count;
             }
+        }
+
+        private static bool HasSelf()
+        {
+            for (int i = 0; i < Players.Count; i++)
+            {
+                if (Players[i].IsSelf)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         internal static void Tick()
@@ -156,9 +164,11 @@ namespace DummyWar.Multiplayer
                 presenceLobby = lobby;
                 status = "Online";
                 UpdateData();
-                SteamNative.SteamAPI_ISteamMatchmaking_SetLobbyJoinable(
+                bool joinable = SteamNative.SteamAPI_ISteamMatchmaking_SetLobbyJoinable(
                     SteamLobby.Matchmaking, presenceLobby, true);
                 Plugin.Info("Steam presence lobby ready: " + lobby);
+                Plugin.Info("Presence lobby data: " + DescribeLobby(presenceLobby)
+                    + " joinable=" + joinable + ".");
             }
             catch (Exception ex)
             {
@@ -194,6 +204,12 @@ namespace DummyWar.Multiplayer
             {
                 return false;
             }
+            if (!filterLogged)
+            {
+                filterLogged = true;
+                Plugin.Info("Presence list filter: game=dummywar-presence protocol="
+                    + MultiplayerManager.ProtocolVersion + " slots>=1 distance=worldwide.");
+            }
             try
             {
                 IntPtr gameKey = SteamText.Alloc("game");
@@ -218,6 +234,8 @@ namespace DummyWar.Multiplayer
                     SteamLobby.Matchmaking, 1);
                 SteamNative.SteamAPI_ISteamMatchmaking_AddRequestLobbyListDistanceFilter(
                     SteamLobby.Matchmaking, LobbyDistanceWorldwide);
+                SteamNative.SteamAPI_ISteamMatchmaking_AddRequestLobbyListResultCountFilter(
+                    SteamLobby.Matchmaking, 128);
                 ulong call = SteamNative.SteamAPI_ISteamMatchmaking_RequestLobbyList(
                     SteamLobby.Matchmaking);
                 if (call == 0)
@@ -267,7 +285,11 @@ namespace DummyWar.Multiplayer
                 }
                 uint count = (uint)SteamMemory.ReadInt32(buffer, 0);
                 Players.Clear();
-                for (int i = 0; i < count && i < 128; i++)
+                int resolved = 0;
+                int unresolved = 0;
+                StringBuilder summary = new StringBuilder();
+                int limit = count < 128 ? (int)count : 128;
+                for (int i = 0; i < limit; i++)
                 {
                     ulong id = SteamNative.SteamAPI_ISteamMatchmaking_GetLobbyByIndex(
                         SteamLobby.Matchmaking, i);
@@ -275,16 +297,80 @@ namespace DummyWar.Multiplayer
                     {
                         continue;
                     }
-                    OnlinePlayer player = ReadPlayer(id);
-                    if (player != null)
+
+                    string game = GetData(id, "game");
+                    string kind = GetData(id, "kind");
+                    string protocol = GetData(id, "protocol");
+                    string ownerText = GetData(id, "owner");
+                    string playersText = GetData(id, "players");
+                    string maxText = GetData(id, "max");
+                    ulong ownerApi = SteamNative.SteamAPI_ISteamMatchmaking_GetLobbyOwner(
+                        SteamLobby.Matchmaking, id);
+
+                    // GetLobbyOwner is documented to return an invalid id when
+                    // the local user is not a member of that lobby. Presence
+                    // lobbies are published metadata, not joined lobbies, so
+                    // the public `owner` key is the authoritative identity.
+                    ulong owner = 0;
+                    if (!string.IsNullOrEmpty(ownerText))
                     {
-                        Players.Add(player);
+                        ulong.TryParse(ownerText, out owner);
                     }
+                    if (owner == 0 && id == presenceLobby)
+                    {
+                        owner = SteamTransport.LocalSteamId;
+                    }
+                    if (owner == 0)
+                    {
+                        owner = ownerApi;
+                    }
+
+                    if (summary.Length > 0)
+                    {
+                        summary.Append(" | ");
+                    }
+                    summary.Append("id=").Append(id)
+                        .Append(" game=").Append(Field(game))
+                        .Append(" kind=").Append(Field(kind))
+                        .Append(" protocol=").Append(Field(protocol))
+                        .Append(" ownerMeta=").Append(Field(ownerText))
+                        .Append(" ownerApi=").Append(ownerApi == 0 ? "none" : ownerApi.ToString())
+                        .Append(" players=").Append(Field(playersText))
+                        .Append(" max=").Append(Field(maxText));
+
+                    if (ContainsPlayer(owner, id))
+                    {
+                        continue;
+                    }
+                    Players.Add(new OnlinePlayer { SteamId = owner, LobbyId = id });
+                    if (owner != 0)
+                    {
+                        resolved++;
+                    }
+                    else
+                    {
+                        unresolved++;
+                    }
+                    // Metadata can lag the list on the first poll. Ask for the
+                    // details so the next poll can resolve the owner; the
+                    // lobby itself still counts as one online player now.
+                    SteamNative.SteamAPI_ISteamMatchmaking_RequestLobbyData(
+                        SteamLobby.Matchmaking, id);
                 }
-                status = Players.Count == 0
+                int online = OnlineCount;
+                status = online <= 0
                     ? "No players online."
-                    : Players.Count + " player(s) online.";
-                Plugin.Info("Presence count: " + Players.Count + " player(s).");
+                    : online + " player(s) online.";
+                Plugin.Info("Presence list: " + count + " lobby(s) from Steam.");
+                string summaryText = summary.Length == 0 ? "none" : summary.ToString();
+                if (summaryText != lastListSummary)
+                {
+                    lastListSummary = summaryText;
+                    Plugin.Info("Presence lobbies: " + summaryText);
+                }
+                Plugin.Info("Presence count: " + online + " player(s). self="
+                    + (HasSelf() ? 1 : 0) + " matched=" + Players.Count
+                    + " resolved=" + resolved + " unresolved=" + unresolved + ".");
             }
             catch (Exception ex)
             {
@@ -299,11 +385,63 @@ namespace DummyWar.Multiplayer
             }
         }
 
-        private static OnlinePlayer ReadPlayer(ulong lobby)
+        private static bool ContainsPlayer(ulong owner, ulong lobby)
         {
-            ulong owner = SteamNative.SteamAPI_ISteamMatchmaking_GetLobbyOwner(
-                SteamLobby.Matchmaking, lobby);
-            return owner == 0 ? null : new OnlinePlayer { SteamId = owner };
+            for (int i = 0; i < Players.Count; i++)
+            {
+                OnlinePlayer player = Players[i];
+                if (owner != 0)
+                {
+                    if (player.SteamId == owner)
+                    {
+                        return true;
+                    }
+                }
+                else if (player.SteamId == 0 && player.LobbyId == lobby)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static string Field(string value)
+        {
+            return string.IsNullOrEmpty(value) ? "-" : value;
+        }
+
+        private static string DescribeLobby(ulong lobby)
+        {
+            if (lobby == 0)
+            {
+                return "none";
+            }
+            return "id=" + lobby
+                + " game=" + Field(GetData(lobby, "game"))
+                + " kind=" + Field(GetData(lobby, "kind"))
+                + " protocol=" + Field(GetData(lobby, "protocol"))
+                + " owner=" + Field(GetData(lobby, "owner"))
+                + " players=" + Field(GetData(lobby, "players"))
+                + " max=" + Field(GetData(lobby, "max"));
+        }
+
+        private static string GetData(ulong lobby, string key)
+        {
+            IntPtr keyPtr = SteamText.Alloc(key);
+            try
+            {
+                IntPtr valuePtr = SteamNative.SteamAPI_ISteamMatchmaking_GetLobbyData(
+                    SteamLobby.Matchmaking, lobby, keyPtr);
+                return SteamText.Read(valuePtr);
+            }
+            catch
+            {
+                return "";
+            }
+            finally
+            {
+                SteamText.Free(keyPtr);
+            }
         }
 
         private static void SetData(string key, string value)
@@ -345,6 +483,7 @@ namespace DummyWar.Multiplayer
             creating = false;
             searching = false;
             Players.Clear();
+            lastListSummary = "";
             status = "Online presence is off";
         }
     }

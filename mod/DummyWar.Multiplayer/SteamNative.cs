@@ -90,7 +90,14 @@ namespace DummyWar.Multiplayer
         public static extern void SteamAPI_ISteamMatchmaking_AddRequestLobbyListDistanceFilter(IntPtr self, int filter);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern void SteamAPI_ISteamMatchmaking_AddRequestLobbyListResultCountFilter(
+            IntPtr self, int maxResults);
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern IntPtr SteamAPI_SteamUtils_v010();
+
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+        public static extern uint SteamAPI_ISteamUtils_GetAppID(IntPtr self);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
         public static extern IntPtr SteamAPI_SteamHTTP_v003();

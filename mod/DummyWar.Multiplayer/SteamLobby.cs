@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using UnityEngine;
@@ -30,11 +31,13 @@ namespace DummyWar.Multiplayer
         private const int LobbyDistanceWorldwide = 3;
         private const int ResultOk = 1;
         private const int ChatRoomEnterSuccess = 1;
+        private const uint ExpectedAppId = 480;
 
         private static IntPtr matchmaking;
         private static IntPtr friends;
         private static IntPtr utils;
         private static bool initialized;
+        private static bool appIdLogged;
         private static string pendingName = "";
         private static string pendingMap = "";
         private static string pendingMode = "";
@@ -89,7 +92,60 @@ namespace DummyWar.Multiplayer
             }
             initialized = true;
             Plugin.Info("Steam lobby polling initialized.");
+            LogAppId();
             return true;
+        }
+
+        /// <summary>
+        /// One line that identifies the Steam "universe" of this process. Lobby
+        /// lists are per app id, so a different value on two PCs hides each
+        /// PC's lobbies from the other. The app id comes from steam_appid.txt
+        /// in the process working directory, so log that directory and the file.
+        /// </summary>
+        private static void LogAppId()
+        {
+            if (appIdLogged)
+            {
+                return;
+            }
+            appIdLogged = true;
+            try
+            {
+                uint appId = SteamNative.SteamAPI_ISteamUtils_GetAppID(utils);
+                Plugin.Info("Steam appid: " + appId
+                    + " (working directory=" + Plugin.BaseDir
+                    + "; steam_appid.txt: " + DescribeAppIdFile(Plugin.BaseDir, "cwd") + ").");
+                if (appId != ExpectedAppId)
+                {
+                    Plugin.Warn("Steam appid is " + appId + ", expected " + ExpectedAppId
+                        + ". Global presence only sees clients with the same appid; check steam_appid.txt.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Warn("Steam appid query failed: " + ex.Message);
+            }
+        }
+
+        private static string DescribeAppIdFile(string directory, string label)
+        {
+            if (string.IsNullOrEmpty(directory))
+            {
+                return label + "=<unknown>";
+            }
+            try
+            {
+                string path = Path.Combine(directory, "steam_appid.txt");
+                if (!File.Exists(path))
+                {
+                    return label + "=" + path + " <missing>";
+                }
+                return label + "=" + path + " <" + File.ReadAllText(path).Trim() + ">";
+            }
+            catch (Exception ex)
+            {
+                return label + "=<" + ex.Message + ">";
+            }
         }
 
         internal static string GetPersonaName()
@@ -269,6 +325,7 @@ namespace DummyWar.Multiplayer
                 SteamNative.SteamAPI_ISteamMatchmaking_AddRequestLobbyListFilterSlotsAvailable(matchmaking, 1);
                 SteamNative.SteamAPI_ISteamMatchmaking_AddRequestLobbyListDistanceFilter(
                     matchmaking, LobbyDistanceWorldwide);
+                SteamNative.SteamAPI_ISteamMatchmaking_AddRequestLobbyListResultCountFilter(matchmaking, 128);
                 ulong call = SteamNative.SteamAPI_ISteamMatchmaking_RequestLobbyList(matchmaking);
                 if (call == 0)
                 {
@@ -645,13 +702,26 @@ namespace DummyWar.Multiplayer
 
         private static LobbyInfo ReadLobbyInfo(ulong lobby)
         {
+            // GetLobbyOwner only works for lobbies this client has joined, so
+            // read the public owner metadata first. Rooms have published that
+            // key since before 0.9.20; GetLobbyOwner remains the fallback.
+            ulong owner = 0;
+            string ownerText = GetData(lobby, "owner");
+            if (!string.IsNullOrEmpty(ownerText))
+            {
+                ulong.TryParse(ownerText, out owner);
+            }
+            if (owner == 0)
+            {
+                owner = SteamNative.SteamAPI_ISteamMatchmaking_GetLobbyOwner(matchmaking, lobby);
+            }
             LobbyInfo info = new LobbyInfo
             {
                 Id = lobby,
                 Name = GetData(lobby, "name"),
                 Map = GetData(lobby, "map"),
                 Mode = GetData(lobby, "mode"),
-                Owner = SteamNative.SteamAPI_ISteamMatchmaking_GetLobbyOwner(matchmaking, lobby),
+                Owner = owner,
                 Password = GetData(lobby, "password") == "1"
             };
             int.TryParse(GetData(lobby, "players"), out info.Players);
