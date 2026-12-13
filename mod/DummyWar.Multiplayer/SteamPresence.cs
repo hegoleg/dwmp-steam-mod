@@ -1,0 +1,351 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using UnityEngine;
+
+namespace DummyWar.Multiplayer
+{
+    internal sealed class OnlinePlayer
+    {
+        public ulong SteamId;
+        public bool IsSelf => SteamId != 0 && SteamId == SteamTransport.LocalSteamId;
+    }
+
+    /// <summary>
+    /// One small public presence lobby per running mod. Only the lobby count is
+    /// used: no player names or battle state are published. The lobby uses a
+    /// separate `game` value, so the room browser and older clients never see
+    /// it.
+    /// </summary>
+    internal static class SteamPresence
+    {
+        private const int LobbyTypePublic = 2;
+        private const int LobbyComparisonEqual = 0;
+        private const int LobbyDistanceWorldwide = 3;
+        private const int ResultOk = 1;
+        private const int PresenceMaxMembers = 2;
+
+        private static ulong presenceLobby;
+        private static ulong pendingCreateCall;
+        private static ulong pendingListCall;
+        private static bool creating;
+        private static bool searching;
+        private static float nextInitAt;
+        private static float nextCreateAt;
+        private static float nextListAt;
+        private static string status = "Online presence is off";
+
+        internal static readonly List<OnlinePlayer> Players = new List<OnlinePlayer>();
+        internal static bool Online => presenceLobby != 0;
+        internal static bool Searching => searching;
+        internal static bool ListBusy => pendingListCall != 0 || searching;
+        internal static string Status => status;
+
+        internal static int OnlineCount
+        {
+            get
+            {
+                int count = Players.Count;
+                if (presenceLobby != 0)
+                {
+                    bool self = false;
+                    for (int i = 0; i < Players.Count; i++)
+                    {
+                        if (Players[i].IsSelf)
+                        {
+                            self = true;
+                            break;
+                        }
+                    }
+                    if (!self) count++;
+                }
+                return count;
+            }
+        }
+
+        internal static void Tick()
+        {
+            if (!SteamLobby.Ready)
+            {
+                if (Time.unscaledTime >= nextInitAt)
+                {
+                    nextInitAt = Time.unscaledTime + 2f;
+                    SteamLobby.Init();
+                }
+                return;
+            }
+            PollCreate();
+            PollList();
+            if (presenceLobby == 0 && !creating && Time.unscaledTime >= nextCreateAt)
+            {
+                nextCreateAt = Time.unscaledTime + 10f;
+                Create();
+            }
+            if (Time.unscaledTime >= nextListAt)
+            {
+                nextListAt = Time.unscaledTime + 5f;
+                RequestList();
+            }
+        }
+
+        private static void Create()
+        {
+            if (!SteamLobby.Ready || presenceLobby != 0 || creating)
+            {
+                return;
+            }
+            creating = true;
+            status = "Creating online presence...";
+            try
+            {
+                ulong call = SteamNative.SteamAPI_ISteamMatchmaking_CreateLobby(
+                    SteamLobby.Matchmaking, LobbyTypePublic, PresenceMaxMembers);
+                if (call == 0)
+                {
+                    creating = false;
+                    status = "Could not create online presence.";
+                    Plugin.Warn("Presence lobby create call failed.");
+                    return;
+                }
+                pendingCreateCall = call;
+                Plugin.Info("Creating Steam presence lobby...");
+            }
+            catch (Exception ex)
+            {
+                creating = false;
+                status = "Could not create online presence.";
+                Plugin.Warn("Presence lobby create failed: " + ex.Message);
+            }
+        }
+
+        private static void PollCreate()
+        {
+            if (pendingCreateCall == 0 || SteamLobby.Utils == IntPtr.Zero)
+            {
+                return;
+            }
+            byte failed;
+            if (!SteamNative.SteamAPI_ISteamUtils_IsAPICallCompleted(
+                    SteamLobby.Utils, pendingCreateCall, out failed))
+            {
+                return;
+            }
+            IntPtr buffer = Marshal.AllocHGlobal(64);
+            try
+            {
+                byte callFailed;
+                bool ok = SteamNative.SteamAPI_ISteamUtils_GetAPICallResult(
+                    SteamLobby.Utils, pendingCreateCall, buffer, 64, 513, out callFailed);
+                pendingCreateCall = 0;
+                creating = false;
+                if (!ok)
+                {
+                    status = "Online presence result is unavailable.";
+                    Plugin.Warn("Presence LobbyCreated result unavailable, failed=" + callFailed);
+                    return;
+                }
+                int result = SteamMemory.ReadInt32(buffer, 0);
+                ulong lobby = (ulong)SteamMemory.ReadInt64(buffer, 8);
+                Plugin.Info("Presence LobbyCreated result=" + result + " lobby=" + lobby);
+                if (result != ResultOk || lobby == 0)
+                {
+                    status = "Online presence failed (code " + result + ").";
+                    nextCreateAt = Time.unscaledTime + 15f;
+                    return;
+                }
+                presenceLobby = lobby;
+                status = "Online";
+                UpdateData();
+                SteamNative.SteamAPI_ISteamMatchmaking_SetLobbyJoinable(
+                    SteamLobby.Matchmaking, presenceLobby, true);
+                Plugin.Info("Steam presence lobby ready: " + lobby);
+            }
+            catch (Exception ex)
+            {
+                pendingCreateCall = 0;
+                creating = false;
+                status = "Online presence failed.";
+                Plugin.Warn("Presence PollCreate failed: " + ex.Message);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
+        private static void UpdateData()
+        {
+            if (presenceLobby == 0)
+            {
+                return;
+            }
+            SetData("game", "dummywar-presence");
+            SetData("kind", "presence");
+            SetData("name", "DummyWar");
+            SetData("players", "1");
+            SetData("max", PresenceMaxMembers.ToString());
+            SetData("protocol", MultiplayerManager.ProtocolVersion.ToString());
+            SetData("owner", SteamTransport.LocalSteamId.ToString());
+        }
+
+        private static bool RequestList()
+        {
+            if (!SteamLobby.Ready || searching || SteamLobby.ListBusy)
+            {
+                return false;
+            }
+            try
+            {
+                IntPtr gameKey = SteamText.Alloc("game");
+                IntPtr gameValue = SteamText.Alloc("dummywar-presence");
+                IntPtr protocolKey = SteamText.Alloc("protocol");
+                IntPtr protocolValue = SteamText.Alloc(MultiplayerManager.ProtocolVersion.ToString());
+                try
+                {
+                    SteamNative.SteamAPI_ISteamMatchmaking_AddRequestLobbyListStringFilter(
+                        SteamLobby.Matchmaking, gameKey, gameValue, LobbyComparisonEqual);
+                    SteamNative.SteamAPI_ISteamMatchmaking_AddRequestLobbyListStringFilter(
+                        SteamLobby.Matchmaking, protocolKey, protocolValue, LobbyComparisonEqual);
+                }
+                finally
+                {
+                    SteamText.Free(gameKey);
+                    SteamText.Free(gameValue);
+                    SteamText.Free(protocolKey);
+                    SteamText.Free(protocolValue);
+                }
+                SteamNative.SteamAPI_ISteamMatchmaking_AddRequestLobbyListFilterSlotsAvailable(
+                    SteamLobby.Matchmaking, 1);
+                SteamNative.SteamAPI_ISteamMatchmaking_AddRequestLobbyListDistanceFilter(
+                    SteamLobby.Matchmaking, LobbyDistanceWorldwide);
+                ulong call = SteamNative.SteamAPI_ISteamMatchmaking_RequestLobbyList(
+                    SteamLobby.Matchmaking);
+                if (call == 0)
+                {
+                    status = "Could not request the online player count.";
+                    return false;
+                }
+                pendingListCall = call;
+                searching = true;
+                status = "Counting online players...";
+                return true;
+            }
+            catch (Exception ex)
+            {
+                searching = false;
+                status = "Online player count failed.";
+                Plugin.Warn("Presence RequestLobbyList failed: " + ex.Message);
+                return false;
+            }
+        }
+
+        private static void PollList()
+        {
+            if (pendingListCall == 0 || SteamLobby.Utils == IntPtr.Zero)
+            {
+                return;
+            }
+            byte failed;
+            if (!SteamNative.SteamAPI_ISteamUtils_IsAPICallCompleted(
+                    SteamLobby.Utils, pendingListCall, out failed))
+            {
+                return;
+            }
+            IntPtr buffer = Marshal.AllocHGlobal(64);
+            try
+            {
+                byte callFailed;
+                bool ok = SteamNative.SteamAPI_ISteamUtils_GetAPICallResult(
+                    SteamLobby.Utils, pendingListCall, buffer, 64, 510, out callFailed);
+                pendingListCall = 0;
+                searching = false;
+                if (!ok)
+                {
+                    status = "Online player count is unavailable.";
+                    Plugin.Warn("Presence LobbyMatchList result unavailable, failed=" + callFailed);
+                    return;
+                }
+                uint count = (uint)SteamMemory.ReadInt32(buffer, 0);
+                Players.Clear();
+                for (int i = 0; i < count && i < 128; i++)
+                {
+                    ulong id = SteamNative.SteamAPI_ISteamMatchmaking_GetLobbyByIndex(
+                        SteamLobby.Matchmaking, i);
+                    if (id == 0)
+                    {
+                        continue;
+                    }
+                    OnlinePlayer player = ReadPlayer(id);
+                    if (player != null)
+                    {
+                        Players.Add(player);
+                    }
+                }
+                status = Players.Count == 0
+                    ? "No players online."
+                    : Players.Count + " player(s) online.";
+                Plugin.Info("Presence count: " + Players.Count + " player(s).");
+            }
+            catch (Exception ex)
+            {
+                pendingListCall = 0;
+                searching = false;
+                status = "Online player count failed.";
+                Plugin.Warn("Presence PollList failed: " + ex.Message);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
+        private static OnlinePlayer ReadPlayer(ulong lobby)
+        {
+            ulong owner = SteamNative.SteamAPI_ISteamMatchmaking_GetLobbyOwner(
+                SteamLobby.Matchmaking, lobby);
+            return owner == 0 ? null : new OnlinePlayer { SteamId = owner };
+        }
+
+        private static void SetData(string key, string value)
+        {
+            if (presenceLobby == 0)
+            {
+                return;
+            }
+            IntPtr keyPtr = SteamText.Alloc(key);
+            IntPtr valuePtr = SteamText.Alloc(value ?? "");
+            try
+            {
+                SteamNative.SteamAPI_ISteamMatchmaking_SetLobbyData(
+                    SteamLobby.Matchmaking, presenceLobby, keyPtr, valuePtr);
+            }
+            finally
+            {
+                SteamText.Free(keyPtr);
+                SteamText.Free(valuePtr);
+            }
+        }
+
+        internal static void Leave()
+        {
+            if (presenceLobby != 0 && SteamLobby.Ready)
+            {
+                try
+                {
+                    SteamNative.SteamAPI_ISteamMatchmaking_LeaveLobby(
+                        SteamLobby.Matchmaking, presenceLobby);
+                }
+                catch
+                {
+                }
+            }
+            presenceLobby = 0;
+            pendingCreateCall = 0;
+            pendingListCall = 0;
+            creating = false;
+            searching = false;
+            Players.Clear();
+            status = "Online presence is off";
+        }
+    }
+}

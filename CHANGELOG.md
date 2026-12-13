@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.9.21 — global online presence
+
+- Every running Steam mod instance now creates a small public presence lobby
+  (`game=dummywar-presence`, `kind=presence`). It is separate from room
+  lobbies, so the server browser stays clean and 0.9.20 clients never see it.
+- The Online tab shows only the total number of clients currently running the
+  mod (`N online`). No player names or battle state are published.
+- Presence is counted every 5 s.
+- No wire-protocol change; 0.9.20 and 0.9.21 peers can play together. The
+  global count only includes 0.9.21+ clients because older clients do not
+  create a presence lobby.
+
+## 0.9.20 — client give-up reaches the host
+
+- A client holding the jump key (Space) on a downed soldier now repeats the
+  give-up request every 0.6 s until the host kills that soldier. Previously
+  exactly one request was sent, so a single rejection left the stock progress
+  bar filling forever.
+- The host no longer requires its own `Mortal()` verdict to match the
+  client's. Client replica bodies are frozen and do not simulate
+  `SupportStrength`, so a soldier could look mortal on the client (prompt and
+  bar visible) while the host considered it able to stand and ignored the
+  request. The ownership checks are unchanged: only the player's current or
+  last controlled soldier can be finished off.
+- The host logs received give-up requests, the net id and rejection reasons.
+- No wire-protocol change; 0.9.19 and 0.9.20 peers can play together. A
+  0.9.20 host also accepts the single give-up request sent by a 0.9.19 client.
+
 ## 0.9.19 — fix inverted Steam P2P reliability flag
 
 - Root cause found with the 0.9.18 diagnostics: `SteamPeer.Send` passed

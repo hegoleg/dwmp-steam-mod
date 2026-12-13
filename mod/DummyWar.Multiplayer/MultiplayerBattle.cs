@@ -26,7 +26,8 @@ namespace DummyWar.Multiplayer
         private int confirmedClientUnitId = -1;
         private bool hadLivingPossession;
         private float giveUpHeld;
-        private bool giveUpSent;
+        private float giveUpRetryAt;
+        private int giveUpAttempts;
         private float lastSnapshotTime;
         private UnitDesc lastLocalUnitDesc;
         private float nextClientBattleReadyAt;
@@ -2141,11 +2142,19 @@ namespace DummyWar.Multiplayer
             return screen != null && screen.Playing && screen.Remaining > 0f;
         }
 
+        private const float GiveUpHoldSeconds = 1.5f;
+        private const float GiveUpRetrySeconds = 0.6f;
+
         private void UpdateGiveUp()
         {
-            if (!IsClient || !battleActive || PanelOpen)
+            // The stock prompt does not know about the mod panel, so keep
+            // processing the held key while it is open. Only chat typing must
+            // not trigger a give-up request.
+            if (!IsClient || !battleActive || (uiChatInput != null && uiChatInput.isFocused))
             {
                 giveUpHeld = 0f;
+                giveUpRetryAt = 0f;
+                giveUpAttempts = 0;
                 return;
             }
             CombatBrain possessed = Director != null ? Director.Possessed : null;
@@ -2155,27 +2164,43 @@ namespace DummyWar.Multiplayer
             if (!canGiveUp)
             {
                 giveUpHeld = 0f;
-                giveUpSent = false;
-                return;
-            }
-            if (giveUpSent)
-            {
+                giveUpRetryAt = 0f;
+                giveUpAttempts = 0;
                 return;
             }
             if (Keys.Held(Keys.Act.Jump))
             {
                 giveUpHeld += Time.unscaledDeltaTime;
-                if (giveUpHeld >= 1.5f)
+                // The client replica does not simulate SupportStrength, so its
+                // Mortal() verdict can differ from the host's. Keep asking
+                // until the authoritative soldier actually dies instead of
+                // sending one request that the host may reject.
+                if (giveUpHeld >= GiveUpHoldSeconds && Time.unscaledTime >= giveUpRetryAt)
                 {
-                    giveUpSent = true;
+                    giveUpRetryAt = Time.unscaledTime + GiveUpRetrySeconds;
                     int id = LocalPossessedId;
                     Send(MsgType.GiveUp, w => w.Write(id));
-                    Notice("Give up requested...");
+                    giveUpAttempts++;
+                    if (giveUpAttempts == 1)
+                    {
+                        Notice("Give up requested...");
+                        Plugin.Info("GiveUp sent: net id " + id + " after " +
+                            giveUpHeld.ToString("0.0") + " s");
+                    }
+                    else
+                    {
+                        Plugin.VerboseInfo("GiveUp retry " + giveUpAttempts + ": net id " + id);
+                    }
                 }
             }
             else
             {
                 giveUpHeld = Mathf.Max(0f, giveUpHeld - Time.unscaledDeltaTime * 1.5f);
+                if (giveUpHeld <= 0f)
+                {
+                    giveUpRetryAt = 0f;
+                    giveUpAttempts = 0;
+                }
             }
         }
 
@@ -2210,21 +2235,29 @@ namespace DummyWar.Multiplayer
 
         private void HandleGiveUp(ClientSession from, BinaryReader r)
         {
-            if (!IsHost || from == null)
+            if (!IsHost || from == null || !battleActive)
             {
                 return;
             }
             int id = r.ReadInt32();
+            Plugin.VerboseInfo("GiveUp from " + from.Name + ": id=" + id +
+                " controlled=" + from.ControlledId + " last=" + from.LastUnitId);
             CombatBrain brain = null;
             if (id > 0)
             {
                 BrainsById.TryGetValue(id, out brain);
                 if (brain == null)
                 {
-                    return;
+                    if (id == from.ControlledId) brain = from.ControlledBrain;
+                    if (brain == null)
+                    {
+                        Plugin.Warn("GiveUp rejected: unknown net id " + id + " from " + from.Name);
+                        return;
+                    }
                 }
                 if (id != from.ControlledId && id != from.LastUnitId)
                 {
+                    Plugin.Warn("GiveUp rejected: net id " + id + " does not belong to " + from.Name);
                     return;
                 }
                 for (int i = 0; i < Clients.Count; i++)
@@ -2232,6 +2265,7 @@ namespace DummyWar.Multiplayer
                     ClientSession other = Clients[i];
                     if (other != null && other != from && other.ControlledId == id)
                     {
+                        Plugin.Warn("GiveUp rejected: net id " + id + " is controlled by " + other.Name);
                         return;
                     }
                 }
@@ -2240,12 +2274,26 @@ namespace DummyWar.Multiplayer
             {
                 brain = from.ControlledBrain;
             }
-            if (brain == null || !brain.Alive || !Mortal(brain))
+            if (brain == null || brain.Body == null)
             {
+                Plugin.VerboseInfo("GiveUp ignored: " + from.Name + " has no living owned unit");
                 return;
             }
+            if (!brain.Alive)
+            {
+                Plugin.VerboseInfo("GiveUp ignored: net " + GetBrainId(brain) + " is already dead");
+                return;
+            }
+            // The requesting client only shows the stock give-up prompt when
+            // its own replica looks downed. Replica bodies are frozen and do
+            // not simulate SupportStrength, so the host's Mortal() test can
+            // disagree (OnGround with support >= 0.42). The player owns this
+            // soldier, so honour the explicit request and kill it here; the
+            // snapshot then hides the prompt on the client.
             brain.Body.Vitals.Kill(DeathCause.BloodLoss);
-            Plugin.Info("Give up: " + from.Name + " killed net " + GetBrainId(brain));
+            Plugin.Info("Give up: " + from.Name + " killed net " + GetBrainId(brain) +
+                " (phase " + brain.Body.Phase + ", support " +
+                brain.Body.SupportStrength.ToString("0.00") + ")");
         }
 
         private void ClearDeployAvailability()

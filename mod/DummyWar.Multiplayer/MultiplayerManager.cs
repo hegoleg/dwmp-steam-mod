@@ -263,6 +263,7 @@ namespace DummyWar.Multiplayer
 
         private void OnDestroy()
         {
+            SteamPresence.Leave();
             SceneManager.sceneLoaded -= OnSceneLoaded;
             CloseSession("Manager destroyed");
             if (Instance == this)
@@ -336,6 +337,7 @@ namespace DummyWar.Multiplayer
             if (UseSteam)
             {
                 SteamLobby.Tick();
+                SteamPresence.Tick();
             }
             VoiceChat.Tick();
             HandleHotkeys();
@@ -654,6 +656,7 @@ namespace DummyWar.Multiplayer
             }
             else
             {
+                SteamPresence.Leave();
                 SetStatus("LAN (TCP) selected.");
             }
         }
@@ -2848,6 +2851,7 @@ namespace DummyWar.Multiplayer
 
         private void OnApplicationQuit()
         {
+            SteamPresence.Leave();
             SteamLobby.Leave();
             CloseSession("Application quitting");
             VoiceChat.Shutdown();

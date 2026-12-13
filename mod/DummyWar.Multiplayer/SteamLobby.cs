@@ -47,6 +47,7 @@ namespace DummyWar.Multiplayer
         private static float nextHostDataAt;
         private static float nextInfoAt;
         private static readonly List<ulong> knownMembers = new List<ulong>();
+        private static string personaCache;
 
         internal static readonly List<LobbyInfo> Lobbies = new List<LobbyInfo>();
         internal static bool InLobby;
@@ -56,6 +57,11 @@ namespace DummyWar.Multiplayer
         internal static ulong CurrentLobby;
         internal static string Status = "Steam lobby is off";
         internal static bool AutoRefresh = true;
+
+        internal static bool Ready => initialized;
+        internal static IntPtr Matchmaking => matchmaking;
+        internal static IntPtr Utils => utils;
+        internal static bool ListBusy => pendingListCall != 0 || Searching;
 
         private static float nextListAt;
         private static float nextInitAt;
@@ -88,6 +94,10 @@ namespace DummyWar.Multiplayer
 
         internal static string GetPersonaName()
         {
+            if (!string.IsNullOrEmpty(personaCache))
+            {
+                return personaCache;
+            }
             try
             {
                 if (friends == IntPtr.Zero)
@@ -99,7 +109,12 @@ namespace DummyWar.Multiplayer
                     return "Player";
                 }
                 string name = SteamText.Read(SteamNative.SteamAPI_ISteamFriends_GetPersonaName(friends));
-                return string.IsNullOrEmpty(name) ? "Player" : name;
+                if (string.IsNullOrEmpty(name))
+                {
+                    return "Player";
+                }
+                personaCache = name;
+                return name;
             }
             catch
             {
@@ -227,7 +242,7 @@ namespace DummyWar.Multiplayer
 
         internal static bool RequestList()
         {
-            if (!Init() || InLobby || Searching)
+            if (!Init() || InLobby || Searching || SteamPresence.ListBusy)
             {
                 return false;
             }

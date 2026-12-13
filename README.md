@@ -20,6 +20,8 @@ transport (Spacewar appid 480).
   full-screen panel;
 - **public Steam lobby browser**: rooms are listed automatically, no friend
   request needed;
+- **global online count**: the Online tab shows how many clients are currently
+  running the mod, even when they are not in a room (no names or battle state);
 - direct SteamID64 join and LAN remain as fallbacks;
 - lobby: player list, sides, readiness, kick, chat;
 - **proximity voice chat** on Steam: hold `N` in battle, only players near

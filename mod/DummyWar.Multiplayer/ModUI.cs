@@ -843,7 +843,7 @@ namespace DummyWar.Multiplayer
         {
             if (uiOnlineAccount != null)
             {
-                string name = string.IsNullOrEmpty(PlayerName) ? "Player" : PlayerName;
+                string name = DisplayPlayerName();
                 uiOnlineAccount.text = name + (SteamTransport.LocalSteamId != 0
                     ? "\n" + SteamTransport.LocalSteamId : "");
             }
@@ -853,17 +853,17 @@ namespace DummyWar.Multiplayer
                 {
                     uiOnlineCount.text = "Steam is off";
                 }
-                else if (SteamLobby.InLobby)
+                else if (SteamPresence.OnlineCount > 0)
                 {
-                    uiOnlineCount.text = "In lobby";
+                    uiOnlineCount.text = SteamPresence.OnlineCount + " online";
                 }
-                else if (SteamLobby.Searching)
+                else if (SteamLobby.Searching || SteamPresence.Searching)
                 {
                     uiOnlineCount.text = "Searching...";
                 }
                 else
                 {
-                    uiOnlineCount.text = SteamLobby.Lobbies.Count + " server(s) online";
+                    uiOnlineCount.text = "0 online";
                 }
             }
             if (uiOnlineSteamStatus != null)
@@ -950,6 +950,13 @@ namespace DummyWar.Multiplayer
                 uiJoinLabel.text = UseSteam
                     ? "DIRECT CONNECT · STEAMID64" : "DIRECT CONNECT · HOST IP";
             }
+        }
+
+        private string DisplayPlayerName()
+        {
+            return string.IsNullOrEmpty(PlayerName) || PlayerName == "Player"
+                ? SteamLobby.GetPersonaName()
+                : PlayerName;
         }
 
         private void RefreshLobbyTab(bool host, bool client, bool inRoom)
